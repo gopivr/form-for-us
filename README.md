@@ -6,6 +6,7 @@ Monorepo for the FresVeg platform.
 | --- | --- | --- |
 | [`backend/`](backend/README.md) | Spring Boot API gateway and domain services (Maven, Docker Compose) | [farmforusngbackend](https://github.com/TechXplorers1/farmforusngbackend) |
 | `frontend/` | React/Vite web app, plus its Express API in `frontend/server/` | [farmforusng](https://github.com/TechXplorers1/farmforusng) |
+| [`infra/`](infra/README.md) | Terraform and pipelines for running everything on AWS | |
 
 Each project keeps its own dependencies and configuration. Run its commands from its own folder.
 

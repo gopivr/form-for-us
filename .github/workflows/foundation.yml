@@ -1,0 +1,100 @@
+name: Foundation
+
+# Creates or updates the shared AWS infrastructure, then deploys the backend and
+# the UI. Also turns everything back on after the Destroy workflow.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('infra-check-{0}', github.ref) || 'environment' }}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive infra/terraform
+      # Uses mocked AWS responses, so no account or credentials are involved.
+      - run: |
+          for stack in foundation backend; do
+            terraform -chdir=infra/terraform/$stack init -backend=false -input=false
+            terraform -chdir=infra/terraform/$stack test
+          done
+
+  infrastructure:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+      TF_VAR_db_backup_days: ${{ vars.DB_BACKUP_DAYS || '7' }}
+      TF_VAR_running: "true"
+    defaults:
+      run:
+        working-directory: infra/terraform/foundation
+    steps:
+      - name: Check settings
+        working-directory: /
+        env:
+          ROLE: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE" ] || [ -z "$TF_VAR_domain_name" ]; then
+            echo "::error::Set the repository variables AWS_ROLE_ARN and DOMAIN_NAME first. See infra/README.md."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-duration-seconds: 7200
+          aws-region: us-east-1
+      - run: ../../scripts/tf-init.sh foundation
+
+      - name: Create the Route 53 zone
+        run: terraform apply -auto-approve -lock-timeout=10m -target=aws_route53_zone.main
+      - name: Check that the domain points to the zone
+        run: ../../scripts/check-dns.sh
+
+      # The schedule must be off first, or it could stop the database again.
+      - name: Stop keeping the database off
+        run: terraform apply -auto-approve -lock-timeout=10m -target=aws_scheduler_schedule.keep_db_stopped
+      - name: Start the database
+        run: ../../scripts/db.sh start
+
+      - name: Create or update everything
+        run: terraform apply -auto-approve -lock-timeout=10m
+
+  backend:
+    needs: infrastructure
+    uses: ./.github/workflows/backend.yml
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+
+  frontend:
+    needs: infrastructure
+    uses: ./.github/workflows/frontend.yml
+    permissions:
+      contents: read
+      id-token: write
