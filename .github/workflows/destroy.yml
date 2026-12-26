@@ -1,8 +1,9 @@
 name: Destroy
 
-# Turns the environment off. Removes the Fargate services, ECS cluster and load
-# balancer, and stops the database. Route 53, the certificate, the network, the
-# database contents, the images and the UI files stay.
+# Turns the environment off. Removes the Fargate services and the ECS
+# cluster, and stops the database. Route 53, the certificate, the network, API
+# Gateway (free while unused), the database contents, the images and the UI files
+# stay.
 # Run the Foundation workflow to turn everything back on.
 on:
   workflow_dispatch:
@@ -58,7 +59,7 @@ jobs:
           if [ -n "$(terraform -chdir=infra/terraform/backend state list)" ]; then
             terraform -chdir=infra/terraform/backend destroy -auto-approve -lock-timeout=10m
           fi
-      - name: Remove the load balancer and cluster
+      - name: Take the API offline and remove the cluster
         env:
           TF_VAR_running: "false"
         run: |

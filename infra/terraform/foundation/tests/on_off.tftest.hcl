@@ -23,14 +23,11 @@ mock_provider "aws" {
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/test" }
   }
-  mock_resource "aws_lb" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/test/1" }
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = { api_endpoint = "https://abc.execute-api.us-east-1.amazonaws.com" }
   }
-  mock_resource "aws_lb_target_group" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/test/1" }
-  }
-  mock_resource "aws_lb_listener" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/test/1/1" }
+  mock_resource "aws_service_discovery_service" {
+    defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/srv-test" }
   }
   mock_resource "aws_cloudfront_function" {
     defaults = { arn = "arn:aws:cloudfront::123456789012:function/test" }
@@ -50,11 +47,11 @@ variables {
 
 run "on" {
   assert {
-    condition     = length(aws_lb.main) == 1 && length(aws_ecs_cluster.main) == 1
-    error_message = "The load balancer and cluster must exist while running."
+    condition     = length(aws_ecs_cluster.main) == 1
+    error_message = "The cluster must exist while running."
   }
   assert {
-    condition     = length(aws_cloudfront_distribution.main.origin) == 2
+    condition     = contains(aws_cloudfront_distribution.main.origin[*].domain_name, "abc.execute-api.us-east-1.amazonaws.com") && length(aws_cloudfront_distribution.main.origin) == 2
     error_message = "CloudFront must serve the UI and the API while running."
   }
   assert {
@@ -69,12 +66,12 @@ run "off" {
   }
 
   assert {
-    condition     = length(aws_lb.main) == 0 && length(aws_ecs_cluster.main) == 0 && length(aws_cloudfront_vpc_origin.api) == 0
-    error_message = "Resources billed by the hour must be gone while off."
+    condition     = length(aws_ecs_cluster.main) == 0
+    error_message = "The cluster must be gone while off."
   }
   assert {
     condition     = length(aws_cloudfront_distribution.main.origin) == 1
-    error_message = "CloudFront must stop using the load balancer while off."
+    error_message = "CloudFront must stop using API Gateway while off."
   }
   assert {
     condition     = aws_route53_zone.main.name_servers == run.on.name_servers && aws_db_instance.main.address == run.on.db_host

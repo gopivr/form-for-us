@@ -18,23 +18,15 @@ override_data {
       domain_name = "shop.example.com"
       db_host     = "db.internal"
       secret_arns = {
-        for k in [
-          "db/master", "keycloak-admin", "jwt", "db/authorization", "db/web",
-          "db/account", "db/account_migrator", "db/catalog", "db/catalog_migrator",
-          "db/supply", "db/supply_migrator", "db/commerce", "db/commerce_migrator",
-          "db/fulfillment", "db/fulfillment_migrator",
-        ] : k => "arn:aws:ssm:us-east-1:123456789012:parameter/fresveg/${k}"
+        for k in ["db/master", "db/authorization", "db/web", "keycloak-admin", "jwt", "origin"] : k => "arn:aws:ssm:us-east-1:123456789012:parameter/fresveg/${k}"
       }
       image_urls = {
-        for k in [
-          "db-bootstrap", "keycloak", "marketplace-service", "api-gateway",
-          "account-service", "catalog-service", "supply-service", "commerce-service", "fulfillment-service",
-        ] : k => "registry/${k}"
+        for k in ["db-bootstrap", "keycloak", "marketplace-service", "api-gateway"] : k => "registry/${k}"
       }
       public_subnet_ids      = ["subnet-1", "subnet-2"]
       task_security_group_id = "sg-1"
       cluster_name           = "fresveg"
-      target_group_arn       = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/gateway/1"
+      discovery_service_arn  = "arn:aws:servicediscovery:us-east-1:123456789012:service/srv-1"
     }
   }
 }
@@ -46,8 +38,8 @@ variables {
 
 run "task" {
   assert {
-    condition     = length(jsondecode(aws_ecs_task_definition.main.container_definitions)) == 9
-    error_message = "Expected the bootstrap container and eight services. Fargate allows at most 10."
+    condition     = length(jsondecode(aws_ecs_task_definition.main.container_definitions)) == 4
+    error_message = "Expected the bootstrap container, Keycloak, the marketplace service and the API gateway."
   }
   assert {
     condition = alltrue([

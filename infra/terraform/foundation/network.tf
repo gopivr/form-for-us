@@ -1,6 +1,6 @@
 data "aws_availability_zones" "available" {
   state = "available"
-  # CloudFront VPC origins do not support this zone.
+  # API Gateway VPC links do not support this zone.
   exclude_zone_ids = ["use1-az3"]
 
   filter {
@@ -62,7 +62,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Private subnets hold the load balancer and the database. They have no internet route.
+# Private subnets hold the API Gateway connections and the database. They have no internet route.
 resource "aws_subnet" "private" {
   count = 2
 
@@ -77,29 +77,19 @@ resource "aws_subnet" "private" {
   }
 }
 
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
-}
-
-# CloudFront -> load balancer -> Fargate task -> database
-resource "aws_security_group" "alb" {
-  name        = "${var.project}-alb"
-  description = "Load balancer, reachable from CloudFront only"
+# API Gateway -> Fargate task -> database
+resource "aws_security_group" "vpc_link" {
+  name        = "${var.project}-vpc-link"
+  description = "API Gateway connections into the network"
   vpc_id      = aws_vpc.main.id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
-  security_group_id = aws_security_group.alb.id
-  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
-  ip_protocol       = "tcp"
-  from_port         = 80
-  to_port           = 80
-}
-
-resource "aws_vpc_security_group_egress_rule" "alb_to_tasks" {
-  security_group_id            = aws_security_group.alb.id
+resource "aws_vpc_security_group_egress_rule" "vpc_link_to_tasks" {
+  security_group_id            = aws_security_group.vpc_link.id
   referenced_security_group_id = aws_security_group.tasks.id
-  ip_protocol                  = "-1"
+  ip_protocol                  = "tcp"
+  from_port                    = 8080
+  to_port                      = 8080
 }
 
 resource "aws_security_group" "tasks" {
@@ -108,9 +98,9 @@ resource "aws_security_group" "tasks" {
   vpc_id      = aws_vpc.main.id
 }
 
-resource "aws_vpc_security_group_ingress_rule" "tasks_from_alb" {
+resource "aws_vpc_security_group_ingress_rule" "tasks_from_vpc_link" {
   security_group_id            = aws_security_group.tasks.id
-  referenced_security_group_id = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.vpc_link.id
   ip_protocol                  = "tcp"
   from_port                    = 8080
   to_port                      = 8080

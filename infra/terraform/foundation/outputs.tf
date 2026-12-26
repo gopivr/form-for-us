@@ -47,6 +47,6 @@ output "cluster_name" {
   value = one(aws_ecs_cluster.main[*].name)
 }
 
-output "target_group_arn" {
-  value = one(aws_lb_target_group.main[*].arn)
+output "discovery_service_arn" {
+  value = aws_service_discovery_service.gateway.arn
 }

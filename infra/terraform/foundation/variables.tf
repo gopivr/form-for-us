@@ -23,7 +23,7 @@ variable "alert_email" {
 
 variable "monthly_budget_usd" {
   type    = number
-  default = 50
+  default = 30
 }
 
 variable "db_backup_days" {

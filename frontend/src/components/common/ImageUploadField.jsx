@@ -1,9 +1,35 @@
 import React, { useRef } from 'react';
 
+const MAX_SIDE = 900;
+
+/**
+ * Photos are stored inside the product or farm itself and sent with every list,
+ * and one API response may be at most 10 MB. A shrunk photo takes about 0.1 MB.
+ */
+async function shrinkImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff'; // JPEG has no transparency
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.8);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
 /**
  * ImageUploadField — Reusable component that lets users EITHER:
  *  1. Type / paste an image URL into the text input, OR
- *  2. Click "Choose File" to upload a local image file (converted to Base64 data URL)
+ *  2. Click "Choose File" to upload a local image file (shrunk and converted to a Base64 data URL)
  *
  * Props:
  *  - value          {string}   Current image URL or base64 data URL
@@ -38,21 +64,9 @@ export default function ImageUploadField({
             return;
         }
 
-        // Warn if > 2MB (base64 can be large)
-        if (file.size > 2 * 1024 * 1024) {
-            const proceed = window.confirm(
-                `This image is ${(file.size / 1024 / 1024).toFixed(1)}MB. Large files may slow down the app. Continue?`
-            );
-            if (!proceed) return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            if (ev.target?.result && onChange) {
-                onChange(ev.target.result);
-            }
-        };
-        reader.readAsDataURL(file);
+        shrinkImage(file)
+            .then(dataUrl => onChange?.(dataUrl))
+            .catch(() => alert('This image could not be read. Please try a JPG or PNG file.'));
 
         // Reset the file input so same file can be re-selected
         e.target.value = '';

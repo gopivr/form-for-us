@@ -1,8 +1,5 @@
 locals {
-  images = toset([
-    "db-bootstrap", "keycloak", "marketplace-service", "api-gateway",
-    "account-service", "catalog-service", "supply-service", "commerce-service", "fulfillment-service",
-  ])
+  images = toset(["db-bootstrap", "keycloak", "marketplace-service", "api-gateway"])
 }
 
 # Kept while the environment is off, so a rebuild does not have to rebuild images.
@@ -39,62 +36,66 @@ resource "aws_ecs_cluster_capacity_providers" "main" {
   capacity_providers = ["FARGATE", "FARGATE_SPOT"]
 }
 
-# Internal: only CloudFront reaches it, through a VPC origin. This saves two
-# public IPv4 addresses ($7.30 a month) and keeps the API off the open internet.
-resource "aws_lb" "main" {
-  count = var.running ? 1 : 0
+# API Gateway passes /api requests to the Fargate task. It is charged per request
+# (about $1 per million); a load balancer costs at least $16 a month.
+resource "aws_apigatewayv2_api" "main" {
+  name          = var.project
+  protocol_type = "HTTP"
+}
 
+resource "aws_apigatewayv2_stage" "main" {
+  api_id      = aws_apigatewayv2_api.main.id
+  name        = "$default"
+  auto_deploy = true
+
+  # Limits the cost of a flood of requests. The API gateway service has a limit per visitor.
+  default_route_settings {
+    throttling_rate_limit  = 100
+    throttling_burst_limit = 200
+  }
+}
+
+resource "aws_apigatewayv2_route" "api" {
+  api_id    = aws_apigatewayv2_api.main.id
+  route_key = "ANY /api/{proxy+}"
+  target    = "integrations/${aws_apigatewayv2_integration.task.id}"
+}
+
+resource "aws_apigatewayv2_integration" "task" {
+  api_id               = aws_apigatewayv2_api.main.id
+  integration_type     = "HTTP_PROXY"
+  integration_method   = "ANY"
+  integration_uri      = aws_service_discovery_service.gateway.arn
+  connection_type      = "VPC_LINK"
+  connection_id        = aws_apigatewayv2_vpc_link.main.id
+  timeout_milliseconds = 30000 # the maximum
+}
+
+resource "aws_apigatewayv2_vpc_link" "main" {
   name               = var.project
-  internal           = true
-  load_balancer_type = "application"
-  subnets            = aws_subnet.private[*].id
-  security_groups    = [aws_security_group.alb.id]
-  idle_timeout       = 60
-
-  # Deleted only after CloudFront has stopped using it. See aws_cloudfront_vpc_origin.api.
-  lifecycle {
-    create_before_destroy = true
-  }
+  subnet_ids         = aws_subnet.private[*].id
+  security_group_ids = [aws_security_group.vpc_link.id]
 }
 
-resource "aws_lb_target_group" "main" {
-  count = var.running ? 1 : 0
-
-  name                 = "${var.project}-gateway"
-  port                 = 8080
-  protocol             = "HTTP"
-  target_type          = "ip"
-  vpc_id               = aws_vpc.main.id
-  deregistration_delay = 30
-
-  health_check {
-    path                = "/actuator/health"
-    interval            = 30
-    timeout             = 10
-    healthy_threshold   = 2
-    unhealthy_threshold = 5
-  }
-
-  # Deleted only after CloudFront has stopped using it. See aws_cloudfront_vpc_origin.api.
-  lifecycle {
-    create_before_destroy = true
-  }
+# ECS registers the address of the running task here, and API Gateway looks it up.
+resource "aws_service_discovery_private_dns_namespace" "main" {
+  name = "${var.project}.internal"
+  vpc  = aws_vpc.main.id
 }
 
-resource "aws_lb_listener" "http" {
-  count = var.running ? 1 : 0
+resource "aws_service_discovery_service" "gateway" {
+  name          = "api-gateway"
+  force_destroy = true
 
-  load_balancer_arn = aws_lb.main[0].arn
-  port              = 80
-  protocol          = "HTTP"
+  dns_config {
+    namespace_id = aws_service_discovery_private_dns_namespace.main.id
 
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.main[0].arn
+    dns_records {
+      type = "SRV" # also tells API Gateway the port
+      ttl  = 10
+    }
   }
 
-  # Deleted only after CloudFront has stopped using it. See aws_cloudfront_vpc_origin.api.
-  lifecycle {
-    create_before_destroy = true
-  }
+  # ECS reports the result of the container health checks.
+  health_check_custom_config {}
 }

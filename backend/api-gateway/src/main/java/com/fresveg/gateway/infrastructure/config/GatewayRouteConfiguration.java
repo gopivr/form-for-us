@@ -3,6 +3,7 @@ package com.fresveg.gateway.infrastructure.config;
 import com.fresveg.common.http.CorrelationIds;
 import com.fresveg.common.http.ProblemDetails;
 import com.fresveg.gateway.infrastructure.ratelimit.GatewayRateLimiter;
+import com.fresveg.gateway.infrastructure.security.OriginSecret;
 import java.net.URI;
 import java.time.Duration;
 import org.slf4j.Logger;
@@ -48,6 +49,19 @@ public class GatewayRouteConfiguration {
         };
     }
 
+    /** The health checks inside the task call /actuator directly, without the secret. */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE + 2)
+    WebFilter originSecretFilter(OriginSecret originSecret, JsonMapper mapper) {
+        return (exchange, chain) -> {
+            boolean api = exchange.getRequest().getPath().pathWithinApplication().value().startsWith("/api/");
+            if (api && !originSecret.accepts(exchange)) {
+                return writeProblem(exchange, mapper, HttpStatus.FORBIDDEN);
+            }
+            return chain.filter(exchange);
+        };
+    }
+
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE + 3)
     WebFilter rateLimitFilter(GatewayRateLimiter rateLimiter, JsonMapper mapper) {
@@ -63,7 +77,7 @@ public class GatewayRouteConfiguration {
     GlobalFilter requestHeaderPropagationFilter() {
         return (exchange, chain) -> {
             String correlationId = exchange.getAttribute(CorrelationIds.CONTEXT_KEY);
-            var builder = exchange.getRequest().mutate();
+            var builder = exchange.getRequest().mutate().headers(headers -> headers.remove(OriginSecret.HEADER));
             if (correlationId != null) {
                 builder.header(CorrelationIds.HEADER, correlationId);
             }
