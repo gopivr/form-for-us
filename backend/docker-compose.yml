@@ -127,6 +127,7 @@ services:
       FULFILLMENT_DB_PASSWORD: ${FULFILLMENT_DB_PASSWORD:-fulfillment_password}
       FULFILLMENT_MIGRATION_DB_PASSWORD: ${FULFILLMENT_MIGRATION_DB_PASSWORD:-fulfillment_migration_password}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-authorization_password}
+      MARKETPLACE_DB_PASSWORD: ${MARKETPLACE_DB_PASSWORD:-marketplace_password}
     command:
       - sh
       - -c
@@ -145,6 +146,11 @@ services:
         ALTER ROLE fresveg_commerce_migrator PASSWORD '$$COMMERCE_MIGRATION_DB_PASSWORD';
         ALTER ROLE fresveg_fulfillment PASSWORD '$$FULFILLMENT_DB_PASSWORD';
         ALTER ROLE fresveg_fulfillment_migrator PASSWORD '$$FULFILLMENT_MIGRATION_DB_PASSWORD';
+        SELECT 'CREATE ROLE fresveg_web LOGIN'
+        WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fresveg_web') \gexec
+        ALTER ROLE fresveg_web PASSWORD '$$MARKETPLACE_DB_PASSWORD';
+        SELECT 'CREATE DATABASE fresveg_db OWNER fresveg_web'
+        WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'fresveg_db') \gexec
         SQL
     depends_on:
       database-bootstrap:
@@ -272,6 +278,34 @@ services:
       <<: *http-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
 
+  marketplace-service:
+    build:
+      context: .
+      dockerfile: marketplace-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:postgresql://postgres:5432/fresveg_db
+      DB_USER: fresveg_web
+      DB_PASSWORD: ${MARKETPLACE_DB_PASSWORD:-marketplace_password}
+      SITE_URL: ${SITE_URL:-http://localhost:5173}
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-http://localhost:8180/realms/fresveg}
+      OIDC_JWK_SET_URI: ${OIDC_JWK_SET_URI:-http://authorization-server:8080/realms/fresveg/protocol/openid-connect/certs}
+      KEYCLOAK_URL: http://authorization-server:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-local-admin-change-me}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+    ports:
+      - "127.0.0.1:${MARKETPLACE_PORT:-8086}:8086"
+    depends_on:
+      database-local-passwords:
+        condition: service_completed_successfully
+      authorization-server:
+        condition: service_healthy
+    healthcheck:
+      <<: *http-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+
   api-gateway:
     build:
       context: .
@@ -285,6 +319,7 @@ services:
       SUPPLY_BASE_URL: http://supply-service:8083
       COMMERCE_BASE_URL: http://commerce-service:8084
       FULFILLMENT_BASE_URL: http://fulfillment-service:8085
+      MARKETPLACE_BASE_URL: http://marketplace-service:8086
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     depends_on:
@@ -297,6 +332,8 @@ services:
       commerce-service:
         condition: service_healthy
       fulfillment-service:
+        condition: service_healthy
+      marketplace-service:
         condition: service_healthy
     healthcheck:
       <<: *http-healthcheck

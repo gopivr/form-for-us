@@ -1,0 +1,13 @@
+# Owns the public schema of the fresveg_db database, which the web app has used
+# since before this service existed. Every change must therefore work both on an
+# empty database and on one that already has these tables and data.
+databaseChangeLog:
+  - include:
+      file: changelog/001-tables.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changelog/002-repair-existing-data.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changelog/003-starter-catalog.sql
+      relativeToChangelogFile: true

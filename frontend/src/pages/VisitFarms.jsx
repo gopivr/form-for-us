@@ -227,7 +227,7 @@ export default function VisitFarms() {
       }
     } catch (err) {
       console.error('Failed to submit booking:', err);
-      setBookingError('Booking failed. Check your network connection.');
+      setBookingError(err.message || 'Booking failed. Check your network connection.');
     } finally {
       setSubmittingBooking(false);
     }

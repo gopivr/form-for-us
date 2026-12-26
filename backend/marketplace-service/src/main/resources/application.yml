@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: marketplace-service
+  main:
+    banner-mode: "off"
+  jackson:
+    time-zone: UTC
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER:fresveg_web}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
+  liquibase:
+    change-log: classpath:database/marketplace/db.changelog-marketplace.yaml
+    analytics-enabled: false
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8086}
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db
+      probes:
+        enabled: true
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+marketplace:
+  # Address of the web app, for the way back from Paystack.
+  site-url: ${SITE_URL}
+  oidc:
+    issuer-uri: ${OIDC_ISSUER_URI}
+    jwk-set-uri: ${OIDC_JWK_SET_URI}
+    # The web app logs in once and calls everything through the gateway with that token.
+    audience: ${OIDC_AUDIENCE:fresveg-gateway}
+  keycloak:
+    url: ${KEYCLOAK_URL}
+    realm: ${KEYCLOAK_REALM:fresveg}
+    client-id: ${KEYCLOAK_CLIENT_ID:fresveg}
+    admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+    admin-password: ${KEYCLOAK_ADMIN_PASSWORD}
+  verification:
+    secret: ${OTP_SECRET}
+    email-webhook-url: ${EMAIL_WEBHOOK_URL:${NOTIFY_WEBHOOK_URL:}}
+    sms-webhook-url: ${SMS_WEBHOOK_URL:${NOTIFY_WEBHOOK_URL:}}
+    # Returns the code to the browser when there is no webhook. For local development only.
+    show-codes: false
+  paystack:
+    url: https://api.paystack.co
+    secret-key: ${PAYSTACK_SECRET_KEY:}

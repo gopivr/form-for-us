@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { api } from '../services/api';
+import { api, clearTokens, hasSession, SESSION_EXPIRED_EVENT, storeTokens } from '../services/api';
 
 const AuthContext = createContext();
 
@@ -26,84 +26,41 @@ export const AuthProvider = ({ children }) => {
 
   const [loading, setLoading] = useState(true);
 
-  // Restore authenticated session from Keycloak via JWT token on App load
-  useEffect(() => {
-    const initAuth = async () => {
-      const token = localStorage.getItem('fresveg_jwt_token');
-      const refreshToken = localStorage.getItem('fresveg_refresh_token');
+  const remember = (userObj, profile) => {
+    setUser(userObj);
+    setUserProfile(profile);
+    localStorage.setItem('fresveg_user', JSON.stringify(userObj));
+    localStorage.setItem('fresveg_profile', JSON.stringify(profile));
+  };
 
-      if (token) {
+  // Restore the session on app load, and end it when it can no longer be renewed.
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, logout);
+    const restore = async () => {
+      if (hasSession()) {
         try {
-          const profileData = await api.getAuthMe();
-          if (profileData && profileData.uid) {
-            const userObj = {
-              uid: profileData.uid,
-              email: profileData.email,
-              displayName: profileData.displayName,
-              photoURL: profileData.photoURL || '',
-              role: profileData.role || 'customer'
-            };
-            setUser(userObj);
-            setUserProfile(profileData);
-            localStorage.setItem('fresveg_user', JSON.stringify(userObj));
-            localStorage.setItem('fresveg_profile', JSON.stringify(profileData));
-          } else {
-            throw new Error('Incomplete profile');
-          }
+          const profile = await api.getAuthMe();
+          remember(profile, profile);
         } catch (err) {
-          console.warn('Keycloak session expired or invalid, attempting refresh...', err.message);
-          // Try refreshing token if available
-          if (refreshToken) {
-            try {
-              const refreshRes = await api.refreshToken(refreshToken);
-              if (refreshRes && refreshRes.token) {
-                localStorage.setItem('fresveg_jwt_token', refreshRes.token);
-                if (refreshRes.refreshToken) {
-                  localStorage.setItem('fresveg_refresh_token', refreshRes.refreshToken);
-                }
-                const profileData = await api.getAuthMe();
-                const userObj = {
-                  uid: profileData.uid,
-                  email: profileData.email,
-                  displayName: profileData.displayName,
-                  photoURL: profileData.photoURL || '',
-                  role: profileData.role || 'customer'
-                };
-                setUser(userObj);
-                setUserProfile(profileData);
-                localStorage.setItem('fresveg_user', JSON.stringify(userObj));
-                localStorage.setItem('fresveg_profile', JSON.stringify(profileData));
-                setLoading(false);
-                return;
-              }
-            } catch (refErr) {
-              console.warn('Keycloak refresh token also expired:', refErr.message);
-            }
-          }
-          logout();
+          // Without a connection the saved profile stays; an ended session triggers the event above.
+          console.warn('Could not load the profile:', err.message);
         }
+      } else {
+        logout();
       }
       setLoading(false);
     };
-
-    initAuth();
+    restore();
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
   }, []);
 
   // Keycloak OIDC Login
   const login = async (email, password) => {
     try {
       const response = await api.loginUser(email, password);
-      const { token, refreshToken, user: userObj } = response;
-
-      localStorage.setItem('fresveg_jwt_token', token);
-      if (refreshToken) {
-        localStorage.setItem('fresveg_refresh_token', refreshToken);
-      }
-      localStorage.setItem('fresveg_user', JSON.stringify(userObj));
-      localStorage.setItem('fresveg_profile', JSON.stringify(userObj));
-
-      setUser(userObj);
-      setUserProfile(userObj);
+      const { user: userObj } = response;
+      storeTokens(response);
+      remember(userObj, userObj);
 
       return userObj;
     } catch (error) {
@@ -122,17 +79,9 @@ export const AuthProvider = ({ children }) => {
         role,
         phone
       });
-      const { token, refreshToken, user: userObj, verification } = response;
-
-      localStorage.setItem('fresveg_jwt_token', token);
-      if (refreshToken) {
-        localStorage.setItem('fresveg_refresh_token', refreshToken);
-      }
-      localStorage.setItem('fresveg_user', JSON.stringify(userObj));
-      localStorage.setItem('fresveg_profile', JSON.stringify(userObj));
-
-      setUser(userObj);
-      setUserProfile(userObj);
+      const { user: userObj, verification } = response;
+      storeTokens(response);
+      remember(userObj, userObj);
 
       return Object.assign({}, userObj, { verification: verification || null });
     } catch (error) {
@@ -169,10 +118,7 @@ export const AuthProvider = ({ children }) => {
       uid: uid ?? user?.uid
     });
     if (res?.user) {
-      setUser(res.user);
-      setUserProfile(res.user);
-      localStorage.setItem('fresveg_user', JSON.stringify(res.user));
-      localStorage.setItem('fresveg_profile', JSON.stringify(res.user));
+      remember(res.user, res.user);
     }
     return res;
   };
@@ -188,15 +134,14 @@ export const AuthProvider = ({ children }) => {
 
   // Logout
   const logout = async () => {
-    localStorage.removeItem('fresveg_jwt_token');
-    localStorage.removeItem('fresveg_refresh_token');
+    clearTokens();
     localStorage.removeItem('fresveg_user');
     localStorage.removeItem('fresveg_profile');
     setUser(null);
     setUserProfile(null);
   };
 
-  // Update Profile Data in PostgreSQL
+  // Update Profile Data
   const updateProfile = async (newData) => {
     try {
       if (!user) return;
@@ -216,48 +161,21 @@ export const AuthProvider = ({ children }) => {
         photoURL: updatedProfile.photoURL || user.photoURL
       };
 
-      setUser(updatedUserObj);
-      setUserProfile(updatedProfile);
-
-      localStorage.setItem('fresveg_user', JSON.stringify(updatedUserObj));
-      localStorage.setItem('fresveg_profile', JSON.stringify(updatedProfile));
+      remember(updatedUserObj, updatedProfile);
     } catch (error) {
-      console.error('Error updating profile in PostgreSQL:', error);
+      console.error('Error updating profile:', error);
       throw error;
     }
   };
 
-  // Save User Role in PostgreSQL
-  const saveRole = async (role) => {
+  // Reload the profile, for example after a role change
+  const loadUserProfile = async () => {
     try {
-      if (user) {
-        await api.saveUserRole(user.uid, role);
-        const newProfileData = {
-          ...(userProfile || {}),
-          uid: user.uid,
-          email: user.email,
-          displayName: user.displayName,
-          role: role
-        };
-        setUserProfile(newProfileData);
-        localStorage.setItem('fresveg_profile', JSON.stringify(newProfileData));
-      }
+      const profile = await api.getAuthMe();
+      setUserProfile(profile);
+      localStorage.setItem('fresveg_profile', JSON.stringify(profile));
     } catch (error) {
-      console.error('Error saving role in PostgreSQL:', error);
-      throw error;
-    }
-  };
-
-  // Reload user profile from PostgreSQL
-  const loadUserProfile = async (authUser = user) => {
-    try {
-      if (authUser && authUser.uid) {
-        const profileData = await api.getUserProfile(authUser.uid);
-        setUserProfile(profileData);
-        localStorage.setItem('fresveg_profile', JSON.stringify(profileData));
-      }
-    } catch (error) {
-      console.error('Error loading profile from PostgreSQL:', error);
+      console.error('Error loading profile:', error);
     }
   };
 
@@ -275,7 +193,6 @@ export const AuthProvider = ({ children }) => {
     verifyPhoneOTP,
     logout,
     updateProfile,
-    saveRole,
     loadUserProfile
   };
 

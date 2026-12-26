@@ -20,7 +20,7 @@ const PAYSTACK_METHODS = [
 
 // ─── Main Checkout Page ────────────────────────────────────────────────────────
 export default function Checkout() {
-  const { cartItems, address, deliveryCoords, getTotal, placeOrder } = useCart();
+  const { cartItems, address, deliveryCoords, getTotal, placeOrder, reloadCartAfter } = useCart();
   const { user, userProfile, loading } = useAuth();
   const navigate = useNavigate();
 
@@ -71,6 +71,23 @@ export default function Checkout() {
         .catch(err => console.warn('Could not load vendor bank details:', err))
         .finally(() => setLoadingBankDetails(false));
     }
+  }, [cartItems]);
+
+  // Extract unique vendor / shop details from items in cart
+  const vendorInfoList = React.useMemo(() => {
+    const vendorMap = new Map();
+    cartItems.forEach(item => {
+      const vName = item.vendorName || item.vendor || item.ownerName || 'Verified Vendor';
+      const sName = item.shopName || item.farmName || item.storeName || item.vendorName || 'FresVeg Partner Store';
+      const loc = item.location || item.shopLocation || item.farmLocation || item.address || '';
+      const phone = item.vendorPhone || item.phone || item.mobile || '';
+      const vendorId = item.vendorId || item.vendor_id || null;
+      const key = `${sName}-${vName}`;
+      if (!vendorMap.has(key)) {
+        vendorMap.set(key, { vendorName: vName, shopName: sName, location: loc, phone: phone, vendorId });
+      }
+    });
+    return Array.from(vendorMap.values());
   }, [cartItems]);
 
   if (loading) {
@@ -162,6 +179,7 @@ export default function Checkout() {
       }
     } catch (err) {
       console.error('Paystack initiation error:', err);
+      reloadCartAfter(err);
       setPaystackError(err.message || 'Failed to connect to Paystack gateway. Please try again.');
       setPaystackLoading(false);
     }
@@ -206,7 +224,7 @@ export default function Checkout() {
       }
     } catch (err) {
       console.error('Vendor Bank order failed:', err);
-      alert('Failed to place order. Please try again.');
+      alert(err.message || 'Failed to place order. Please try again.');
     } finally {
       setIsProcessing(false);
     }
@@ -228,7 +246,7 @@ export default function Checkout() {
       else throw new Error('Empty order ID');
     } catch (err) {
       console.error('COD order failed:', err);
-      alert('Failed to place order. Please try again.');
+      alert(err.message || 'Failed to place order. Please try again.');
     } finally {
       setIsProcessing(false);
     }
@@ -248,24 +266,6 @@ export default function Checkout() {
   const isVendorBank = selectedPayment === 'Direct Vendor Bank Transfer';
   const isPaystack = selectedPayment === 'Paystack (Card, Transfer & USSD)';
   const canConfirm = cartItems.length > 0 && address && !isProcessing && !paystackLoading && (!isVendorBank || utrNumber.trim().length >= 4);
-
-
-  // Extract unique vendor / shop details from items in cart
-  const vendorInfoList = React.useMemo(() => {
-    const vendorMap = new Map();
-    cartItems.forEach(item => {
-      const vName = item.vendorName || item.vendor || item.ownerName || 'Verified Vendor';
-      const sName = item.shopName || item.farmName || item.storeName || item.vendorName || 'FresVeg Partner Store';
-      const loc = item.location || item.shopLocation || item.farmLocation || item.address || '';
-      const phone = item.vendorPhone || item.phone || item.mobile || '';
-      const vendorId = item.vendorId || item.vendor_id || null;
-      const key = `${sName}-${vName}`;
-      if (!vendorMap.has(key)) {
-        vendorMap.set(key, { vendorName: vName, shopName: sName, location: loc, phone: phone, vendorId });
-      }
-    });
-    return Array.from(vendorMap.values());
-  }, [cartItems]);
 
   return (
     <div className="min-h-screen py-6 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">

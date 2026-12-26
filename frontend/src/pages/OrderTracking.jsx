@@ -121,7 +121,7 @@ async function geocodeAddress(address) {
 export default function OrderTracking() {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -674,8 +674,8 @@ export default function OrderTracking() {
                 />
               </div>
 
-              {/* Developer Location Simulation Panel */}
-              {order.status === 'dispatched' && (
+              {/* Location simulation, for whoever may change the location */}
+              {order.status === 'dispatched' && (order.deliveryBoyId === user?.uid || userProfile?.role === 'admin') && (
                 <div className="mt-5 bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-xl bg-white border border-indigo-100 flex items-center justify-center">

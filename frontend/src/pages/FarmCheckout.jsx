@@ -97,7 +97,8 @@ export default function FarmCheckout() {
         visitorsCount: booking.visitorsCount || 1,
         totalAmount: booking.totalAmount || 0,
         includeStay: booking.includeStay || false,
-        accommodationTitle: booking.accommodationTitle || ''
+        accommodationTitle: booking.accommodationTitle || '',
+        roomsBooked: booking.roomsBooked || 0
       };
 
       const res = await api.initiatePaystackPayment(payload);
@@ -148,7 +149,7 @@ export default function FarmCheckout() {
       setBookingSuccess(true);
     } catch (err) {
       console.error('Farm booking failed:', err);
-      alert('Failed to confirm booking. Please try again.');
+      alert(err.message || 'Failed to confirm booking. Please try again.');
     } finally {
       setIsProcessing(false);
     }

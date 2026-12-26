@@ -13,7 +13,8 @@ const defaultCartContext = {
   updateQuantity: () => {},
   clearCart: () => {},
   getTotal: () => 0,
-  placeOrder: async () => {}
+  placeOrder: async () => {},
+  reloadCartAfter: () => {}
 };
 
 const CartContext = createContext(defaultCartContext);
@@ -90,7 +91,7 @@ export const CartProvider = ({ children }) => {
       setAddress(dbAddress);
       setDeliveryCoords(dbCoords);
     } catch (error) {
-      console.error('Error loading cart from PostgreSQL:', error);
+      console.error('Error loading cart:', error);
     }
   };
 
@@ -99,7 +100,7 @@ export const CartProvider = ({ children }) => {
     try {
       await api.saveCart(user.uid, items, addr, coords);
     } catch (error) {
-      console.error('Error saving cart to PostgreSQL:', error);
+      console.error('Error saving cart:', error);
     }
   };
 
@@ -258,17 +259,23 @@ export const CartProvider = ({ children }) => {
       };
       
       const res = await api.placeOrder(orderData);
-      console.log('Order successfully placed in PostgreSQL database:', res?.orderId || orderId);
+      console.log('Order successfully placed:', res.orderId);
       
       clearCart();
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('fresveg_order_placed', { detail: { orderId } }));
+        window.dispatchEvent(new CustomEvent('fresveg_order_placed', { detail: { orderId: res.orderId } }));
       }
-      return orderId;
+      return res.orderId;
     } catch (error) {
-      console.error('CRITICAL: Error placing order in PostgreSQL:', error);
+      console.error('Error placing order:', error);
+      reloadCartAfter(error);
       throw error;
     }
+  };
+
+  // A conflict means that a price or the stock has changed, so show the current ones.
+  const reloadCartAfter = (error) => {
+    if (error?.status === 409) loadCartFromDB();
   };
 
   const getTotal = () => {
@@ -286,7 +293,8 @@ export const CartProvider = ({ children }) => {
       updateQuantity,
       clearCart,
       getTotal,
-      placeOrder
+      placeOrder,
+      reloadCartAfter
     }}>
       {children}
       

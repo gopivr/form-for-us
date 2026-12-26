@@ -1062,8 +1062,8 @@ export default function FarmDetails() {
         isFree: isFree && stayCost === 0,
       };
 
-      if (isFree) {
-        // Free farms: confirm immediately without checkout
+      if (totalAmount === 0) {
+        // Nothing to pay: confirm immediately without checkout
         await api.createFarmBooking({
           ...bookingData,
           status: 'confirmed',
@@ -2512,7 +2512,7 @@ export default function FarmDetails() {
                               <Star key={i} size={12} className="fill-current" />
                             ))}
                           </div>
-                          {(isOwner || isEditing || userProfile?.role === 'vendor' || userProfile?.role === 'admin') && (
+                          {(isOwner || userProfile?.role === 'admin' || (user && rev.userId === user.uid)) && (
                             <button
                               type="button"
                               onClick={() => handleDeleteReview(rev.id)}

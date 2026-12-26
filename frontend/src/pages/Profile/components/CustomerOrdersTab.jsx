@@ -3,6 +3,9 @@ import { Package, Truck, Check, Clock, MapPin, Shield, Bike, ShoppingBag, ArrowR
 import { api } from '../../../services/api';
 import { formatTelHref, formatWhatsAppHref } from '../../../utils/contactAndEarnings';
 
+const isBankTransfer = (order) => /bank/i.test(order.paymentMethod || '');
+const isPaystack = (order) => /paystack/i.test(order.paymentMethod || '');
+
 export default function CustomerOrdersTab({
     activeTab,
     orders = [],
@@ -92,7 +95,7 @@ export default function CustomerOrdersTab({
                                         </div>
                                         <div className="flex items-center gap-3">
                                             {/* Payment Badge */}
-                                            {String(order.paymentMethod || '').toLowerCase().includes('paystack') ? (
+                                            {isPaystack(order) ? (
                                                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 border ${
                                                     order.paymentStatus === 'paid'
                                                         ? 'bg-sky-50 text-[#011b33] border-sky-200'
@@ -101,7 +104,7 @@ export default function CustomerOrdersTab({
                                                     <span className="w-3.5 h-3.5 rounded-full bg-[#09a5db] text-white flex items-center justify-center text-[8px] font-black leading-none">P</span>
                                                     {order.paymentStatus === 'paid' ? 'Paystack Paid' : 'Paystack Pending'}
                                                 </span>
-                                            ) : order.paymentMethod === 'bank_transfer' ? (
+                                            ) : isBankTransfer(order) ? (
                                                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 border ${
                                                     order.paymentStatus === 'paid'
                                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -130,7 +133,7 @@ export default function CustomerOrdersTab({
                                     </div>
 
                                     {/* Direct Bank Transfer Info Banner */}
-                                    {order.paymentMethod === 'bank_transfer' && (
+                                    {isBankTransfer(order) && (
                                         <div className={`px-6 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-3 ${
                                             order.paymentStatus === 'paid'
                                                 ? 'bg-emerald-500/[0.04] border-emerald-100 text-emerald-900'
@@ -142,9 +145,9 @@ export default function CustomerOrdersTab({
                                                 <span className="font-mono font-bold bg-white/90 px-2 py-0.5 rounded-md border border-slate-200 text-slate-700 text-[11px] shadow-xs">
                                                     Ref: {order.paymentDetails?.utrNumber || 'N/A'}
                                                 </span>
-                                                {order.paymentDetails?.vendorBankName && (
+                                                {order.paymentDetails?.vendorBank?.bankName && (
                                                     <span className="text-slate-500 text-[11px]">
-                                                        • Deposited to: {order.paymentDetails.vendorBankName} ({order.paymentDetails.vendorAccountNumber ? `••••${order.paymentDetails.vendorAccountNumber.slice(-4)}` : ''})
+                                                        • Deposited to: {order.paymentDetails.vendorBank.bankName} ({order.paymentDetails.vendorBank.accountNumber ? `••••${order.paymentDetails.vendorBank.accountNumber.slice(-4)}` : ''})
                                                     </span>
                                                 )}
                                             </div>
@@ -326,7 +329,7 @@ export default function CustomerOrdersTab({
                                                 <Shield size={14} className="text-emerald-600" /> Vendor Controls
                                             </div>
                                             <div className="flex items-center gap-2">
-                                                {order.paymentMethod === 'bank_transfer' && order.paymentStatus === 'pending_verification' && (
+                                                {isBankTransfer(order) && order.paymentStatus === 'pending_verification' && (
                                                     <button
                                                         onClick={() => handleVerifyBankPayment(order.id)}
                                                         disabled={verifyingOrderId === order.id}
@@ -340,7 +343,7 @@ export default function CustomerOrdersTab({
                                                         Verify & Confirm Bank Payment
                                                     </button>
                                                 )}
-                                                {order.status === 'pending' && (!order.paymentMethod || order.paymentMethod !== 'bank_transfer' || order.paymentStatus === 'paid') && (
+                                                {order.status === 'pending' && (order.paymentStatus === 'paid' || !(isBankTransfer(order) || isPaystack(order))) && (
                                                     <button
                                                         onClick={() => handleUpdateOrderStatus(order.id, 'confirmed')}
                                                         className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 font-headings cursor-pointer"

@@ -2,8 +2,7 @@
 # development. One task needs one public IP and shares its spare memory, which
 # is what keeps nine containers within the budget.
 #
-# Measured with these settings and a 1 vCPU / 3 GB limit: about 1.7 GB used,
-# all services ready after about 100 seconds.
+# Measured with these settings and a 3 GB limit: about 1.9 GB used.
 
 locals {
   site_url  = "https://${local.foundation.domain_name}"
@@ -21,6 +20,7 @@ locals {
     SUPPLY_BASE_URL                 = "http://localhost:8083"
     COMMERCE_BASE_URL               = "http://localhost:8084"
     FULFILLMENT_BASE_URL            = "http://localhost:8085"
+    MARKETPLACE_BASE_URL            = "http://localhost:8086"
   }
 
   domain_services = {
@@ -53,6 +53,7 @@ locals {
         SERVER_ADDRESS          = "0.0.0.0"
         OIDC_AUDIENCE           = "fresveg-gateway"
         GATEWAY_ALLOWED_ORIGINS = local.site_url
+        GATEWAY_TRUSTED_PROXIES = "2" # CloudFront and the load balancer
       })
       secrets = {}
       health  = { port = 8080, path = "/actuator/health" }
@@ -78,26 +79,26 @@ locals {
       health = { port = 9000, path = "/health/ready" }
     }
 
-    web-api = {
+    # The API of the web app.
+    marketplace-service = {
       environment = {
-        PORT                = "5000"
-        PGHOST              = local.foundation.db_host
-        PGUSER              = "fresveg_web"
-        PGDATABASE          = "fresveg_db"
-        PGSSLMODE           = "verify-full"
-        KEYCLOAK_URL        = "http://localhost:8180"
-        APP_FE_URL          = local.site_url
-        PAYSTACK_PUBLIC_KEY = var.paystack_public_key
+        JAVA_OPTS        = local.java_opts
+        DB_URL           = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg_db?sslmode=require"
+        DB_POOL_SIZE     = "5"
+        SITE_URL         = local.site_url
+        OIDC_ISSUER_URI  = local.issuer
+        OIDC_JWK_SET_URI = local.spring_env.OIDC_JWK_SET_URI
+        KEYCLOAK_URL     = "http://localhost:8180"
       }
       secrets = merge(
         {
-          PGPASSWORD              = local.foundation.secret_arns["db/web"]
-          JWT_SECRET              = local.foundation.secret_arns["jwt"]
+          DB_PASSWORD             = local.foundation.secret_arns["db/web"]
+          OTP_SECRET              = local.foundation.secret_arns["jwt"]
           KEYCLOAK_ADMIN_PASSWORD = local.foundation.secret_arns["keycloak-admin"]
         },
         { for k, p in aws_ssm_parameter.optional : k => p.arn },
       )
-      health = { port = 5000, path = "/api/health" }
+      health = { port = 8086, path = "/actuator/health" }
     }
   })
 
@@ -140,12 +141,12 @@ locals {
       essential    = true
       environment  = [for k, v in c.environment : { name = k, value = v }]
       secrets      = [for k, v in c.secrets : { name = k, valueFrom = v }]
-      portMappings = contains(["web-api", "api-gateway"], name) ? [{ containerPort = c.health.port, protocol = "tcp" }] : []
+      portMappings = name == "api-gateway" ? [{ containerPort = c.health.port, protocol = "tcp" }] : []
       dependsOn    = [{ containerName = "db-bootstrap", condition = "SUCCESS" }]
       stopTimeout  = 30
 
       healthCheck = {
-        # The images have no curl; web-api and the others all have bash.
+        # The images have no curl, but all have bash.
         command = ["CMD", "bash", "-c", join(" && ", [
           "exec 3<>/dev/tcp/127.0.0.1/${c.health.port}",
           "printf 'GET ${c.health.path} HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3",
