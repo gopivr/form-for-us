@@ -22,6 +22,7 @@
         <module>supply-service</module>
         <module>commerce-service</module>
         <module>fulfillment-service</module>
+        <module>marketplace-service</module>
     </modules>
     <properties>
         <java.version>25</java.version>

@@ -306,6 +306,7 @@ export default function Marketplace() {
             if (typeof p === 'string') {
                return {
                   id: `fp-str-${idx}`,
+                  farmId: selectedFarmShop.id,
                   name: p.trim(),
                   price: 60,
                   unit: 'kg',
@@ -317,6 +318,7 @@ export default function Marketplace() {
             }
             return {
                id: p.id || `fp-${idx}`,
+               farmId: selectedFarmShop.id,
                name: p.name || 'Direct Harvest Product',
                price: Number(p.price) || 50,
                unit: p.unit || 'kg',
@@ -329,6 +331,7 @@ export default function Marketplace() {
       } else if (typeof rawFarmProducts === 'string' && rawFarmProducts.trim() !== '') {
          parsedFarmProducts = rawFarmProducts.split(',').map((pStr, idx) => ({
             id: `fp-str-${idx}`,
+            farmId: selectedFarmShop.id,
             name: pStr.trim(),
             price: 60,
             unit: 'kg',

@@ -42,7 +42,7 @@ export const ProductProvider = ({ children }) => {
 
   const categories = categoriesWithDetails.map(c => c.name);
 
-  // Fetch Categories from PostgreSQL
+  // Fetch Categories
   const refreshCategories = async () => {
     try {
       const data = await api.getCategories();
@@ -50,11 +50,11 @@ export const ProductProvider = ({ children }) => {
         setCategoriesWithDetails(data);
       }
     } catch (err) {
-      console.warn('Error fetching categories from PostgreSQL backend, using defaults:', err);
+      console.warn('Error fetching categories, using defaults:', err);
     }
   };
 
-  // Fetch Products from PostgreSQL
+  // Fetch Products
   const refreshProducts = async () => {
     try {
       const data = await api.getProducts();
@@ -62,7 +62,7 @@ export const ProductProvider = ({ children }) => {
         setProducts(data);
       }
     } catch (err) {
-      console.warn('Error fetching products from PostgreSQL backend:', err);
+      console.warn('Error fetching products:', err);
     } finally {
       setLoading(false);
     }
@@ -127,7 +127,7 @@ export const ProductProvider = ({ children }) => {
       setProducts(prev => [newProd, ...prev]);
       return newProd;
     } catch (error) {
-      console.error('Error adding product to PostgreSQL:', error);
+      console.error('Error adding product:', error);
       throw error;
     }
   };
@@ -138,8 +138,8 @@ export const ProductProvider = ({ children }) => {
       setProducts(prev => prev.map(p => String(p.id) === String(id) ? { ...p, ...res } : p));
       return res;
     } catch (error) {
-      console.error('Error updating product in PostgreSQL:', error);
-      setProducts(prev => prev.map(p => String(p.id) === String(id) ? { ...p, ...updatedProduct } : p));
+      console.error('Error updating product:', error);
+      throw error;
     }
   };
 
@@ -149,7 +149,7 @@ export const ProductProvider = ({ children }) => {
       setProducts(prev => prev.map(p => String(p.id) === String(id) ? { ...p, stockQuantity: res.stockQuantity, initialStock: res.initialStock } : p));
       return res;
     } catch (error) {
-      console.error('Error updating stock in PostgreSQL:', error);
+      console.error('Error updating stock:', error);
       throw error;
     }
   };
@@ -159,8 +159,8 @@ export const ProductProvider = ({ children }) => {
       await api.deleteProduct(id);
       setProducts(prev => prev.filter(p => String(p.id) !== String(id)));
     } catch (error) {
-      console.error('Error deleting product from PostgreSQL:', error);
-      setProducts(prev => prev.filter(p => String(p.id) !== String(id)));
+      console.error('Error deleting product:', error);
+      throw error;
     }
   };
 

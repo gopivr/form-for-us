@@ -17,6 +17,9 @@ import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 import org.springframework.security.web.server.savedrequest.NoOpServerRequestCache;
+import org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.NegatedServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
@@ -60,6 +63,26 @@ public class FoundationConfiguration {
         return source;
     }
 
+    /** The marketplace service checks tokens and permissions itself, because many of its pages are public. */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityWebFilterChain marketplaceSecurity(ServerHttpSecurity http) {
+        return http
+                .securityMatcher(new AndServerWebExchangeMatcher(
+                        ServerWebExchangeMatchers.pathMatchers("/api/**"),
+                        new NegatedServerWebExchangeMatcher(ServerWebExchangeMatchers.pathMatchers("/api/v1/**"))))
+                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+                .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                .logout(ServerHttpSecurity.LogoutSpec::disable)
+                .requestCache(cache -> cache.requestCache(NoOpServerRequestCache.getInstance()))
+                .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
+                .cors(cors -> { })
+                .headers(headers -> headers.frameOptions(frame -> frame.disable()))
+                .authorizeExchange(auth -> auth.anyExchange().permitAll())
+                .build();
+    }
+
     @Bean
     SecurityWebFilterChain foundationSecurity(ServerHttpSecurity http, JsonMapper mapper,
             Converter<Jwt, Mono<AbstractAuthenticationToken>> jwtAuthenticationConverter) {
@@ -85,7 +108,6 @@ public class FoundationConfiguration {
                         .pathMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness",
                                 "/actuator/health/readiness", "/actuator/prometheus").permitAll()
                         .pathMatchers("/internal/**").permitAll()
-                        .pathMatchers("/api/farms/**", "/api/farms").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/catalog/products", "/api/v1/catalog/products/*",
                                 "/api/v1/catalog/categories", "/api/v1/catalog/categories/*/products",
                                 "/api/v1/supply/products/*/offers", "/api/v1/supply/listings/*",

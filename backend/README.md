@@ -1,6 +1,6 @@
 # FresVeg Platform
 
-FresVeg is a modular Spring Boot platform for fresh grocery commerce. It contains an API gateway, five domain services and shared platform primitives. Services own their schemas and expose versioned HTTP APIs documented under `contracts/openapi`.
+FresVeg is a modular Spring Boot platform for fresh grocery commerce. It contains an API gateway, the marketplace service behind the web app, five domain services and shared platform primitives. Services own their schemas and expose versioned HTTP APIs documented under `contracts/openapi`.
 
 ## Services
 
@@ -12,8 +12,11 @@ FresVeg is a modular Spring Boot platform for fresh grocery commerce. It contain
 | `supply-service` | Vendor locations, listings, prices, inventory, reservations and ledger | 8083 |
 | `commerce-service` | Carts, checkout preview, durable orders, idempotency, payments and outbox | 8084 |
 | `fulfillment-service` | Delivery slots, fulfillment creation, shipments, tracking and assignments | 8085 |
+| `marketplace-service` | The API of the web app (`/api/...`): accounts, products, orders, farms, payments, payouts and administration. Uses its own database, `fresveg_db` | 8086 |
 | `platform-common` | Shared HTTP, correlation, error and test/database support | library |
 | `authorization-server` | Local Keycloak login, registration and OAuth2/OIDC token issuance | 8180 |
+
+The web app uses only the marketplace service. The domain services (`/api/v1/...`) are not connected to it yet.
 
 ## Build and test
 

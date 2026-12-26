@@ -19,11 +19,6 @@ variable "use_spot" {
   default     = true
 }
 
-variable "paystack_public_key" {
-  type    = string
-  default = ""
-}
-
 variable "paystack_secret_key" {
   type      = string
   default   = ""

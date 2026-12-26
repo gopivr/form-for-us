@@ -47,6 +47,6 @@ output "cluster_name" {
   value = one(aws_ecs_cluster.main[*].name)
 }
 
-output "target_group_arns" {
-  value = { for k, t in aws_lb_target_group.main : k => t.arn }
+output "target_group_arn" {
+  value = one(aws_lb_target_group.main[*].arn)
 }

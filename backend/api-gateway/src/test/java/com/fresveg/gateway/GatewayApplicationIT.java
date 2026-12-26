@@ -57,6 +57,7 @@ class GatewayApplicationIT {
         registry.add("SUPPLY_BASE_URL", () -> baseUrl);
         registry.add("COMMERCE_BASE_URL", () -> baseUrl);
         registry.add("FULFILLMENT_BASE_URL", () -> baseUrl);
+        registry.add("MARKETPLACE_BASE_URL", () -> baseUrl);
     }
 
     @AfterAll
@@ -163,6 +164,26 @@ class GatewayApplicationIT {
         assertThat(send(deniedCatalogWrite).statusCode()).isEqualTo(403);
     }
 
+    /** The marketplace service decides about access, and checks the signature over the exact bytes from Paystack. */
+    @Test
+    void webAppRequestsReachTheMarketplaceUnchanged() throws Exception {
+        String payload = "{ \"event\" :\"charge.success\",  \"amount\": 1.0 }";
+        var response = send(HttpRequest.newBuilder(URI.create(base() + "/api/payment/paystack/webhook"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer expired")
+                .POST(HttpRequest.BodyPublishers.ofString(payload))
+                .build());
+        assertThat(response.statusCode()).isEqualTo(200);
+        var body = mapper.readTree(response.body());
+        assertThat(body.get("path").asString()).isEqualTo("/api/payment/paystack/webhook");
+        assertThat(body.get("authorization").asString()).isEqualTo("Bearer expired");
+        assertThat(body.get("contentLength").asString()).isEqualTo(String.valueOf(payload.length()));
+        assertThat(body.get("received").asString()).isEqualTo(payload);
+
+        assertThat(get("/api/products", "public-products").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/unknown", "unknown").statusCode()).isEqualTo(403);
+    }
+
     @Test
     void corsPreflightIsAnsweredAtGateway() throws Exception {
         var request = HttpRequest.newBuilder(URI.create(base() + "/api/v1/carts"))
@@ -262,7 +283,10 @@ class GatewayApplicationIT {
                 server.createContext("/", exchange -> {
                     byte[] body = ("{\"path\":\"" + exchange.getRequestURI().getPath()
                             + "\",\"correlationId\":" + quote(exchange.getRequestHeaders().getFirst(CorrelationIds.HEADER))
-                            + ",\"authorization\":" + quote(exchange.getRequestHeaders().getFirst("Authorization")) + "}")
+                            + ",\"authorization\":" + quote(exchange.getRequestHeaders().getFirst("Authorization"))
+                            + ",\"contentLength\":" + quote(exchange.getRequestHeaders().getFirst("Content-Length"))
+                            + ",\"received\":" + quote(new String(exchange.getRequestBody().readAllBytes(),
+                                    java.nio.charset.StandardCharsets.UTF_8)) + "}")
                             .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().put("Content-Type", List.of("application/json"));
                     exchange.sendResponseHeaders(200, body.length);

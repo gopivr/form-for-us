@@ -22,7 +22,7 @@ liquibase \
   --database-changelog-lock-table-name=fresveg_bootstrap_changelog_lock \
   update --contexts=bootstrap
 
-echo "Preparing the Express API database"
+echo "Preparing the marketplace database"
 psql -v ON_ERROR_STOP=1 -q <<'SQL'
 SELECT 'CREATE ROLE fresveg_web LOGIN'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fresveg_web') \gexec

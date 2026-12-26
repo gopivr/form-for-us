@@ -221,7 +221,7 @@ export default function VendorFarmSubscriptionTab({
 
             const res = await api.subscribeToFarmPlan(payload);
             if (res.success) {
-                setSuccessMessage(`🎉 Successfully subscribed to ${selectedPlan.name}! All your farms are now published and live to customers.`);
+                setSuccessMessage(res.message);
                 setShowCheckoutModal(false);
                 await fetchSubscriptionData();
                 if (onSubscriptionUpdated) {
@@ -602,6 +602,8 @@ export default function VendorFarmSubscriptionTab({
                                             <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase font-headings ${
                                                 item.status === 'active'
                                                     ? 'bg-emerald-100 text-emerald-800'
+                                                    : item.status === 'pending'
+                                                    ? 'bg-amber-100 text-amber-800'
                                                     : item.status === 'expired'
                                                         ? 'bg-slate-100 text-slate-600'
                                                         : 'bg-rose-100 text-rose-800'

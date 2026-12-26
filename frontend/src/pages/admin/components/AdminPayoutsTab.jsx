@@ -19,6 +19,8 @@ export default function AdminPayoutsTab({ showToast }) {
     payoutCount: 0
   });
   const [payouts, setPayouts] = useState([]);
+  const [pendingSubscriptions, setPendingSubscriptions] = useState([]);
+  const [decidingId, setDecidingId] = useState(null);
   const [filterStatus, setFilterStatus] = useState('all');
 
   // Commission Settings state
@@ -34,11 +36,13 @@ export default function AdminPayoutsTab({ showToast }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [sumRes, payRes, setRes] = await Promise.all([
+      const [sumRes, payRes, setRes, subRes] = await Promise.all([
         api.getAdminPayoutSummary().catch(() => null),
         api.getAllPayouts().catch(() => []),
-        api.getCommissionSettings().catch(() => null)
+        api.getCommissionSettings().catch(() => null),
+        api.getPendingSubscriptions().catch(() => [])
       ]);
+      setPendingSubscriptions(subRes);
 
       if (sumRes && sumRes.success) {
         setSummary(sumRes);
@@ -86,6 +90,19 @@ export default function AdminPayoutsTab({ showToast }) {
       showToast?.(err.message || 'Failed to update commission rate', 'error');
     } finally {
       setIsSavingCommission(false);
+    }
+  };
+
+  const handleDecideSubscription = async (subscription, paid) => {
+    try {
+      setDecidingId(subscription.id);
+      await api.decideSubscription(subscription.id, paid);
+      showToast?.(paid ? `${subscription.planName} activated for ${subscription.vendorName}.` : 'Subscription request rejected.');
+      loadData();
+    } catch (err) {
+      showToast?.(err.message || 'Failed to update the subscription', 'error');
+    } finally {
+      setDecidingId(null);
     }
   };
 
@@ -263,6 +280,47 @@ export default function AdminPayoutsTab({ showToast }) {
           </div>
         </form>
       </div>
+
+      {/* ─── Farm Subscriptions Paid by Bank Transfer ──────────────────────── */}
+      {pendingSubscriptions.length > 0 && (
+        <div className="bg-white p-6 rounded-2xl border border-amber-200 shadow-xs space-y-4">
+          <div>
+            <h4 className="text-sm font-extrabold text-slate-900 font-headings flex items-center gap-2">
+              <Clock size={16} className="text-amber-600" />
+              <span>Farm Subscriptions Awaiting Payment Check ({pendingSubscriptions.length})</span>
+            </h4>
+            <p className="text-xs text-slate-500">
+              Look for the bank transfer on the company account. Confirming it makes the vendor's farms public.
+            </p>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {pendingSubscriptions.map(sub => (
+              <li key={sub.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-bold text-slate-800">{sub.vendorName} · {sub.planName} · ₦{Number(sub.amount).toLocaleString('en-NG')}</p>
+                  <p className="text-slate-500">{sub.vendorEmail} · Reference: <span className="font-mono">{sub.paymentReference}</span></p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleDecideSubscription(sub, true)}
+                    disabled={decidingId === sub.id}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Payment received
+                  </button>
+                  <button
+                    onClick={() => handleDecideSubscription(sub, false)}
+                    disabled={decidingId === sub.id}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ─── Disbursal Ledger & Management Table ────────────────────────────── */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

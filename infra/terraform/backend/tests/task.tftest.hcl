@@ -27,17 +27,14 @@ override_data {
       }
       image_urls = {
         for k in [
-          "db-bootstrap", "keycloak", "web-api", "api-gateway",
+          "db-bootstrap", "keycloak", "marketplace-service", "api-gateway",
           "account-service", "catalog-service", "supply-service", "commerce-service", "fulfillment-service",
         ] : k => "registry/${k}"
       }
       public_subnet_ids      = ["subnet-1", "subnet-2"]
       task_security_group_id = "sg-1"
       cluster_name           = "fresveg"
-      target_group_arns = {
-        web     = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/web/1"
-        gateway = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/gateway/1"
-      }
+      target_group_arn       = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/gateway/1"
     }
   }
 }
@@ -70,6 +67,6 @@ run "optional_secret" {
   }
   assert {
     condition     = strcontains(aws_ecs_task_definition.main.container_definitions, "PAYSTACK_SECRET_KEY")
-    error_message = "The Paystack key must reach the web API when it is set."
+    error_message = "The Paystack key must reach the marketplace service when it is set."
   }
 }

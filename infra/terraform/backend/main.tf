@@ -137,13 +137,10 @@ resource "aws_ecs_service" "main" {
     assign_public_ip = true
   }
 
-  dynamic "load_balancer" {
-    for_each = { web = "web-api", gateway = "api-gateway" }
-    content {
-      target_group_arn = local.foundation.target_group_arns[load_balancer.key]
-      container_name   = load_balancer.value
-      container_port   = local.containers[load_balancer.value].health.port
-    }
+  load_balancer {
+    target_group_arn = local.foundation.target_group_arn
+    container_name   = "api-gateway"
+    container_port   = 8080
   }
 
   # Start the new task before stopping the old one, and go back if it fails.

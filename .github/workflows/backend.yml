@@ -6,8 +6,6 @@ on:
     branches: [main]
     paths:
       - "backend/**"
-      - "frontend/server/**"
-      - "frontend/package*.json"
       - "infra/docker/**"
       - "infra/terraform/backend/**"
   workflow_dispatch:
@@ -88,7 +86,6 @@ jobs:
         if: steps.environment.outputs.on
         env:
           TF_VAR_use_spot: ${{ vars.USE_SPOT || 'true' }}
-          TF_VAR_paystack_public_key: ${{ vars.PAYSTACK_PUBLIC_KEY }}
           TF_VAR_paystack_secret_key: ${{ secrets.PAYSTACK_SECRET_KEY }}
           TF_VAR_notify_webhook_url: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |

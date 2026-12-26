@@ -1,8 +1,25 @@
 // ============================================================================
-// FresVeg API Client — Unified Gateway & Express Backend Communication
+// FresVeg API client. All requests go to the API gateway, which passes /api on
+// to the marketplace service (backend/marketplace-service).
 // ============================================================================
 
-const GATEWAY_PREFIX = '/api/v1';
+const TOKEN_KEY = 'fresveg_jwt_token';
+const REFRESH_TOKEN_KEY = 'fresveg_refresh_token';
+
+/** Sent on window when the session has ended and the person has to sign in again. */
+export const SESSION_EXPIRED_EVENT = 'fresveg_session_expired';
+
+export function storeTokens({ token, refreshToken }) {
+  localStorage.setItem(TOKEN_KEY, token);
+  if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+}
+
+export function clearTokens() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+export const hasSession = () => Boolean(localStorage.getItem(TOKEN_KEY));
 
 /**
  * Generates an RFC-compliant correlation ID for end-to-end request tracing.
@@ -14,83 +31,72 @@ function generateCorrelationId() {
   return `fresveg-${timestamp}-${randomSuffix}`;
 }
 
-/**
- * Generates an idempotency key for safe mutation retries.
- * @param {string} prefix - Key namespace prefix (default: 'cmd')
- * @returns {string} Unique idempotency key
- */
-function generateIdempotencyKey(prefix = 'cmd') {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-}
-
-/**
- * Core HTTP fetch wrapper with automatic JWT injection, error normalization,
- * and correlation ID tracking.
- *
- * @param {string} endpoint - API path (e.g., '/api/products' or '/accounts/me')
- * @param {RequestInit} [options={}] - Fetch configuration options
- * @returns {Promise<any>} Parsed response data
- */
-async function request(endpoint, options = {}) {
-  // Normalize endpoint:
-  // - If it starts with /api/ or /api/v1, keep it intact
-  // - Otherwise prepend /api/v1 to route to Gateway
-  let normalizedPath = endpoint;
-  if (!normalizedPath.startsWith('/api/v1') && !normalizedPath.startsWith('/api/')) {
-    normalizedPath = `${GATEWAY_PREFIX}${normalizedPath.startsWith('/') ? '' : '/'}${normalizedPath}`;
-  }
-
-  const token = localStorage.getItem('fresveg_jwt_token');
-
-  const headers = {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json, application/problem+json',
-    'X-Correlation-ID': generateCorrelationId(),
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-    ...(options.headers || {})
-  };
-
-  const config = {
+async function send(path, options, token) {
+  const response = await fetch(path, {
     ...options,
-    headers
-  };
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json, application/problem+json',
+      'X-Correlation-ID': generateCorrelationId(),
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    }
+  });
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({}));
+    // The marketplace service sends "error", the gateway sends RFC 9457 problem details.
+    const err = new Error(problem.error || problem.detail || problem.title || `HTTP ${response.status}: ${response.statusText}`);
+    err.status = response.status;
+    err.problem = problem;
+    throw err;
+  }
+  return response.json();
+}
 
-  try {
-    const response = await fetch(normalizedPath, config);
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      // Parse RFC 9457 Problem Details or standard error format
-      const message = errorData.detail || errorData.title || errorData.error || errorData.message || `HTTP ${response.status}: ${response.statusText}`;
-      const err = new Error(message);
-      err.status = response.status;
-      err.problem = errorData;
+let refreshing = null;
+
+/** Gets a new access token. Requests that fail at the same time share one refresh, because a refresh token works only once. */
+function refreshSession() {
+  refreshing ??= (async () => {
+    try {
+      const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+      if (!refreshToken) {
+        throw Object.assign(new Error('Please sign in to continue.'), { status: 401 });
+      }
+      const tokens = await send('/api/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) });
+      storeTokens(tokens);
+      return tokens.token;
+    } catch (err) {
+      if (err.status === 401) {
+        clearTokens();
+        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      }
       throw err;
+    } finally {
+      refreshing = null;
     }
-    const result = await response.json();
-    return unboxResponse(result);
-  } catch (error) {
-    console.error(`API Error [${options.method || 'GET'} ${normalizedPath}]:`, error.message);
-    throw error;
+  })();
+  return refreshing;
+}
+
+/** Sends a request with the access token, and renews the token once when it has expired. */
+async function request(path, options = {}) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  try {
+    try {
+      return await send(path, options, token);
+    } catch (err) {
+      if (err.status !== 401 || !token) throw err;
+      const current = localStorage.getItem(TOKEN_KEY);
+      return await send(path, options, current && current !== token ? current : await refreshSession());
+    }
+  } catch (err) {
+    console.error(`API Error [${options.method || 'GET'} ${path}]:`, err.message);
+    throw err;
   }
 }
 
-/**
- * Unpacks Spring Boot ApiResponse / CollectionResponse envelopes into raw data.
- * @param {any} res - Raw backend response JSON
- * @returns {any} Unboxed data payload
- */
-function unboxResponse(res) {
-  if (res && typeof res === 'object' && 'data' in res) {
-    if (Array.isArray(res.data)) {
-      const list = [...res.data];
-      if (res.pagination) list.pagination = res.pagination;
-      if (res.meta) list.meta = res.meta;
-      return list;
-    }
-    return res.data;
-  }
-  return res;
-}
+/** For signing in and resetting a password, where an old token must not get in the way. */
+const requestWithoutToken = (path, body) => send(path, { method: 'POST', body: JSON.stringify(body) });
 
 /**
  * Normalizes backend product schema into a consistent shape for UI components.
@@ -141,390 +147,59 @@ function normalizeCategory(cat) {
 }
 
 export const api = {
-  // --- Account & User Profile API (Spring Boot account-service via Gateway) ---
-  getAuthMe: async () => {
-    try {
-      const data = await request('/api/auth/me');
-      return {
-        uid: data.uid || data.userId || data.id,
-        email: data.email || '',
-        displayName: data.displayName || data.name || 'FresVeg User',
-        photoURL: data.photoURL || data.photoUrl || '',
-        role: (data.roles && data.roles[0]) || data.role || 'customer',
-        ...data
-      };
-    } catch {
-      try {
-        const data = await request('/accounts/me');
-        return {
-          uid: data.userId || data.id,
-          email: data.email || '',
-          displayName: data.displayName || data.name || 'FresVeg User',
-          photoURL: data.photoUrl || '',
-          role: (data.roles && data.roles[0]) || data.role || 'customer',
-          ...data
-        };
-      } catch {
-        return null;
-      }
-    }
-  },
-  
-  getAddresses: () => request('/accounts/me/addresses'),
-  createAddress: (addressData) => request('/accounts/me/addresses', {
-    method: 'POST',
-    body: JSON.stringify(addressData)
-  }),
-  updateAddress: (addressId, addressData) => request(`/accounts/me/addresses/${addressId}`, {
-    method: 'PUT',
-    body: JSON.stringify(addressData)
-  }),
-  getVendors: () => request('/accounts/vendors'),
-
-  // Keycloak Authentication API for Login & Registration
-  loginUser: async (email, password) => {
-    return await request('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password })
-    });
+  // --- Accounts ---
+  getAuthMe: () => request('/api/auth/me'),
+  loginUser: (email, password) => requestWithoutToken('/api/auth/login', { email, password }),
+  registerUser: (userData) => requestWithoutToken('/api/auth/register', userData),
+  forgotPassword: (email) => requestWithoutToken('/api/auth/forgot-password', { email }),
+  resetPassword: ({ email, otp, newPassword }) => requestWithoutToken('/api/auth/reset-password', { email, otp, newPassword }),
+  sendVerificationOtp: (payload) => request('/api/auth/send-verification', { method: 'POST', body: JSON.stringify(payload) }),
+  verifyContactOtp: (payload) => request('/api/auth/verify-contact', { method: 'POST', body: JSON.stringify(payload) }),
+  updateUserProfile: (uid, profileData) => request(`/api/auth/user/${encodeURIComponent(uid)}`, { method: 'PUT', body: JSON.stringify(profileData) }),
+  getPublicShops: () => request('/api/auth/public-shops').then(byVendor => Object.values(byVendor).flat()).catch(() => []),
+  getVendorBankDetails: async ({ vendorId, shopName, vendorEmail } = {}) => {
+    const query = new URLSearchParams(Object.entries({ vendorId, shopName, vendorEmail }).filter(([, value]) => value));
+    return request(`/api/auth/vendor-bank-details?${query}`).catch(() => null);
   },
 
-  registerUser: async (userData) => {
-    return await request('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(userData)
-    });
-  },
-
-  refreshToken: async (refreshToken) => {
-    return await request('/api/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken })
-    });
-  },
-
-  forgotPassword: async (email) => {
-    return await request('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email })
-    });
-  },
-
-  resetPassword: async ({ email, otp, newPassword }) => {
-    return await request('/api/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ email, otp, newPassword })
-    });
-  },
-
-  sendVerificationOtp: async (payload) => {
-    return await request('/api/auth/send-verification', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-  },
-
-  verifyContactOtp: async (payload) => {
-    return await request('/api/auth/verify-contact', {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-  },
-
+  // --- Administration ---
   getUsers: () => request('/api/auth/users').catch(() => []),
-  getUserProfile: (uid) => request(`/api/auth/user/${uid}`).catch(() => ({ uid })),
-  saveUserRole: (uid, role) => request('/api/auth/save-role', { method: 'POST', body: JSON.stringify({ uid, role }) }).catch(() => ({})),
   updateUserRole: (uid, role) => request(`/api/auth/users/${encodeURIComponent(uid)}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
   updateUserPermissions: (uid, permissions) => request(`/api/auth/users/${encodeURIComponent(uid)}/permissions`, { method: 'PUT', body: JSON.stringify({ permissions }) }),
   getRolesPermissions: () => request('/api/auth/roles-permissions'),
   updateRolesPermissions: (rolePermissions) => request('/api/auth/roles-permissions', { method: 'PUT', body: JSON.stringify({ rolePermissions }) }),
   getAdminAnalytics: () => request('/api/auth/admin/analytics'),
-  getAllFarmsAdmin: () => request('/api/farms?all=true').catch(() => []),
-  updateUserProfile: (uid, profileData) => request(`/api/auth/user/${uid}`, { method: 'PUT', body: JSON.stringify(profileData) }).catch(() => ({})),
-  getPublicShops: () => request('/api/auth/public-shops').catch(() => []),
-  getVendorBankDetails: async (params = {}) => {
-    try {
-      const cleanParams = {};
-      if (params.vendorId) cleanParams.vendorId = params.vendorId;
-      if (params.shopName) cleanParams.shopName = params.shopName;
-      if (params.vendorEmail) cleanParams.vendorEmail = params.vendorEmail;
-      const qs = new URLSearchParams(cleanParams).toString();
-      return await request(`/api/auth/vendor-bank-details${qs ? `?${qs}` : ''}`);
-    } catch (err) {
-      console.warn('Failed to fetch vendor bank details:', err);
-      return null;
-    }
-  },
 
-  // --- Catalog API (Spring Boot catalog-service via Gateway & PostgreSQL Express backend) ---
-  getProducts: async () => {
-    try {
-      const fallbackRes = await request('/api/products');
-      const items = Array.isArray(fallbackRes) ? fallbackRes : (fallbackRes && fallbackRes.data ? fallbackRes.data : []);
-      if (items.length > 0) {
-        return items.map(normalizeProduct);
-      }
-    } catch (err) {
-      console.warn('Local PostgreSQL products fetch failed, trying catalog gateway:', err.message);
-    }
-    try {
-      const res = await request('/catalog/products');
-      const items = Array.isArray(res) ? res : (res && res.data ? res.data : []);
-      return items.map(normalizeProduct);
-    } catch {
-      return [];
-    }
-  },
+  // --- Products and categories ---
+  getProducts: async () => (await request('/api/products')).map(normalizeProduct),
+  addProduct: (productData) => request('/api/products', { method: 'POST', body: JSON.stringify(productData) }),
+  updateProduct: (id, productData) => request(`/api/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(productData) }),
+  updateProductStock: (id, stockData) => request(`/api/products/${encodeURIComponent(id)}/stock`, { method: 'PATCH', body: JSON.stringify(stockData) }),
+  deleteProduct: (id) => request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getCategories: async () => (await request('/api/products/categories')).map(normalizeCategory),
+  addCategory: (name, image) => request('/api/products/categories', { method: 'POST', body: JSON.stringify({ name, image }) }),
+  updateCategory: (oldName, name, image) => request(`/api/products/categories/${encodeURIComponent(oldName)}`, { method: 'PUT', body: JSON.stringify({ name, image }) }),
+  deleteCategory: (name) => request(`/api/products/categories/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
-  getProductById: async (id) => {
-    try {
-      const item = await request(`/api/products/${id}`);
-      if (item && item.id) return normalizeProduct(item);
-    } catch {
-      // Fallback to gateway catalog
-    }
-    try {
-      const item = await request(`/catalog/products/${id}`);
-      return normalizeProduct(item);
-    } catch {
-      return null;
-    }
-  },
-
-  addProduct: async (productData) => {
-    try {
-      return await request('/api/products', {
-        method: 'POST',
-        body: JSON.stringify(productData)
-      });
-    } catch (err) {
-      console.warn('POST /api/products failed, attempting gateway catalog fallback:', err.message);
-      return await request('/catalog/products', {
-        method: 'POST',
-        body: JSON.stringify(productData)
-      });
-    }
-  },
-
-  updateProduct: async (id, productData) => {
-    try {
-      return await request(`/api/products/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(productData)
-      });
-    } catch (err) {
-      console.warn('PUT /api/products failed, attempting gateway catalog fallback:', err.message);
-      return await request(`/catalog/products/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(productData)
-      });
-    }
-  },
-
-  updateProductStock: async (id, stockData) => {
-    try {
-      return await request(`/api/products/${id}/stock`, {
-        method: 'PATCH',
-        body: JSON.stringify(stockData)
-      });
-    } catch (err) {
-      console.warn('PATCH /api/products/:id/stock failed:', err.message);
-      throw err;
-    }
-  },
-
-  deleteProduct: async (id) => {
-    try {
-      return await request(`/api/products/${id}`, {
-        method: 'DELETE'
-      });
-    } catch (err) {
-      console.warn('DELETE /api/products failed, attempting gateway catalog fallback:', err.message);
-      return await request(`/catalog/products/${id}`, {
-        method: 'DELETE'
-      });
-    }
-  },
-
-  // Categories API
-  getCategories: async () => {
-    try {
-      const fallbackRes = await request('/api/products/categories');
-      const items = Array.isArray(fallbackRes) ? fallbackRes : (fallbackRes && fallbackRes.data ? fallbackRes.data : []);
-      if (items.length > 0) return items.map(normalizeCategory);
-    } catch (err) {
-      console.warn('Local categories fetch failed, trying gateway:', err.message);
-    }
-    try {
-      const res = await request('/catalog/categories');
-      const items = Array.isArray(res) ? res : (res && res.data ? res.data : []);
-      return items.map(normalizeCategory);
-    } catch {
-      return [];
-    }
-  },
-
-  addCategory: async (name, image) => {
-    try {
-      return await request('/api/products/categories', {
-        method: 'POST',
-        body: JSON.stringify({ name, image })
-      });
-    } catch {
-      return await request('/catalog/categories', {
-        method: 'POST',
-        body: JSON.stringify({ name, imageUrl: image })
-      });
-    }
-  },
-
-  updateCategory: async (oldName, name, image) => {
-    try {
-      return await request(`/api/products/categories/${encodeURIComponent(oldName)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ name, image })
-      });
-    } catch {
-      return await request(`/catalog/categories/${encodeURIComponent(oldName)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ name, imageUrl: image })
-      });
-    }
-  },
-
-  deleteCategory: async (name) => {
-    try {
-      return await request(`/api/products/categories/${encodeURIComponent(name)}`, {
-        method: 'DELETE'
-      });
-    } catch {
-      return await request(`/catalog/categories/${encodeURIComponent(name)}`, {
-        method: 'DELETE'
-      });
-    }
-  },
-
-  // --- Commerce API (PostgreSQL Express backend on port 5000 with Gateway fallback) ---
-  getCart: async (cartId) => {
-    try {
-      const cart = await request(`/api/carts/${cartId}`);
-      if (cart) return cart;
-    } catch {
-      // Fallback
-    }
-    return request(`/carts/${cartId}`).catch(() => ({ items: [], address: '' }));
-  },
-
-  saveCart: async (cartId, items, address, deliveryCoords = null) => {
-    try {
-      return await request(`/api/carts/${cartId}`, {
-        method: 'POST',
-        body: JSON.stringify({ items, address, deliveryCoords })
-      });
-    } catch {
-      return request(`/carts/${cartId}`, {
-        method: 'POST',
-        body: JSON.stringify({ items, address, deliveryCoords })
-      }).catch(() => ({}));
-    }
-  },
-
-  previewCheckout: (previewData) => request('/checkout/preview', {
+  // --- Cart and orders ---
+  getCart: (userId) => request(`/api/carts/${encodeURIComponent(userId)}`),
+  saveCart: (userId, items, address, deliveryCoords = null) => request(`/api/carts/${encodeURIComponent(userId)}`, {
     method: 'POST',
-    body: JSON.stringify(previewData)
-  }).catch(() => ({})),
-
-  getAllOrders: async () => {
-    try {
-      const orders = await request('/api/orders');
-      if (Array.isArray(orders)) return orders;
-    } catch {
-      // Fallback
-    }
-    return request('/orders').catch(() => []);
-  },
-
-  getUserOrders: async (userId) => {
-    try {
-      const orders = await request(`/api/orders/user/${userId}`);
-      if (Array.isArray(orders)) return orders;
-    } catch {
-      // Fallback
-    }
-    return request(`/orders?customerId=${userId}`).catch(() => []);
-  },
-
-  getOrderById: async (orderId) => {
-    try {
-      const order = await request(`/api/orders/${orderId}`);
-      if (order && (order.orderId || order.id)) return order;
-    } catch {
-      // Fallback
-    }
-    return request(`/orders/${orderId}`);
-  },
-
-  placeOrder: async (orderData) => {
-    try {
-      return await request('/api/orders', {
-        method: 'POST',
-        body: JSON.stringify(orderData)
-      });
-    } catch (err) {
-      console.warn('POST /api/orders failed, trying gateway fallback:', err.message);
-      const idempotencyKey = generateIdempotencyKey('ord');
-      return await request('/orders', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(orderData)
-      });
-    }
-  },
-
-  updateOrderStatus: async (orderId, status, extraFields = {}) => {
-    try {
-      return await request(`/api/orders/${orderId}/status`, {
-        method: 'PUT',
-        body: JSON.stringify({ status, ...extraFields })
-      });
-    } catch {
-      return request(`/orders/${orderId}/status`, {
-        method: 'PUT',
-        body: JSON.stringify({ status, ...extraFields })
-      });
-    }
-  },
-
-  verifyOrderPayment: async (orderId, paymentStatus = 'verified', status = 'confirmed') => {
-    try {
-      return await request(`/api/orders/${orderId}/verify-payment`, {
-        method: 'PUT',
-        body: JSON.stringify({ paymentStatus, status })
-      });
-    } catch (err) {
-      console.error('Failed to verify order payment:', err);
-      throw err;
-    }
-  },
-
-  updateDeliveryLocation: async (orderId, lat, lng, meta = {}) => {
-    const payload = { lat, lng, ...meta };
-    try {
-      return await request(`/api/orders/${orderId}/location`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
-    } catch {
-      return request(`/orders/${orderId}/location`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
-    }
-  },
-
-  // --- Fulfillment API (Spring Boot fulfillment-service via Gateway) ---
-  getDeliverySlots: () => request('/fulfillment/slots').catch(() => []),
-  getFulfillmentTracking: (fulfillmentId) => request(`/fulfillments/${fulfillmentId}/tracking`),
+    body: JSON.stringify({ items, address, deliveryCoords })
+  }),
+  getAllOrders: () => request('/api/orders').catch(() => []),
+  getUserOrders: (userId) => request(`/api/orders/user/${encodeURIComponent(userId)}`).catch(() => []),
+  getOrderById: (orderId) => request(`/api/orders/${encodeURIComponent(orderId)}`),
+  placeOrder: (orderData) => request('/api/orders', { method: 'POST', body: JSON.stringify(orderData) }),
+  updateOrderStatus: (orderId, status, extraFields = {}) => request(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ status, ...extraFields })
+  }),
+  verifyOrderPayment: (orderId) => request(`/api/orders/${encodeURIComponent(orderId)}/verify-payment`, { method: 'PUT', body: '{}' }),
+  updateDeliveryLocation: (orderId, lat, lng, meta = {}) => request(`/api/orders/${encodeURIComponent(orderId)}/location`, {
+    method: 'PUT',
+    body: JSON.stringify({ lat, lng, ...meta })
+  }),
 
   // --- Notifications API ---
   getNotifications: (userId) => request(`/api/notifications/user/${userId}`).catch(() => []),
@@ -538,14 +213,12 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return request(`/api/farms${query ? `?${query}` : ''}`).catch(() => []);
   },
-  getFarmById: (id) => request(`/api/farms/${id}`),
   saveFarm: (farmData) => request('/api/farms', { method: 'POST', body: JSON.stringify(farmData) }),
   deleteFarm: (id) => request(`/api/farms/${id}`, { method: 'DELETE' }),
   getFarmBookings: () => request('/api/farms/bookings/all').catch(() => []),
   createFarmBooking: (bookingData) => request('/api/farms/bookings', { method: 'POST', body: JSON.stringify(bookingData) }),
   deleteFarmBooking: (bookingId) => request(`/api/farms/bookings/${bookingId}`, { method: 'DELETE' }),
   getFarmReviews: (farmId) => request(`/api/farms/${farmId}/reviews`).catch(() => []),
-  addFarmReview: (farmId, reviewData) => request(`/api/farms/${farmId}/reviews`, { method: 'POST', body: JSON.stringify(reviewData) }),
   createFarmReview: (reviewData) => request(`/api/farms/${reviewData.farmId || reviewData.farm_id}/reviews`, { method: 'POST', body: JSON.stringify(reviewData) }),
   deleteFarmReview: (reviewId) => request(`/api/farms/reviews/${reviewId}`, { method: 'DELETE' }),
 
@@ -555,6 +228,10 @@ export const api = {
   getSubscriptionHistory: (vendorId) => request(`/api/subscriptions/history/${encodeURIComponent(vendorId)}`).catch(() => ({ history: [] })),
   subscribeToFarmPlan: (data) => request('/api/subscriptions/subscribe', { method: 'POST', body: JSON.stringify(data) }),
   cancelFarmSubscription: (vendorId) => request('/api/subscriptions/cancel', { method: 'POST', body: JSON.stringify({ vendorId }) }),
+
+  // Bank transfers that an administrator has to look for on the account.
+  getPendingSubscriptions: () => request('/api/subscriptions/admin/pending'),
+  decideSubscription: (id, paid) => request(`/api/subscriptions/admin/${encodeURIComponent(id)}/${paid ? 'approve' : 'reject'}`, { method: 'POST', body: '{}' }),
 
   // --- Paystack Payment Gateway API ---
   initiatePaystackPayment: (paymentData) => request('/api/payment/paystack/initialize', {

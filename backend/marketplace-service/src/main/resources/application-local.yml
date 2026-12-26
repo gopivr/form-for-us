@@ -1,0 +1,17 @@
+# Activate with SPRING_PROFILES_ACTIVE=local for development on your own machine.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/fresveg_db}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+marketplace:
+  site-url: ${SITE_URL:http://localhost:5173}
+  oidc:
+    issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/fresveg}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/fresveg/protocol/openid-connect/certs}
+  keycloak:
+    url: ${KEYCLOAK_URL:http://localhost:8180}
+    admin-password: ${KEYCLOAK_ADMIN_PASSWORD:local-admin-change-me}
+  verification:
+    secret: ${OTP_SECRET:local-development-only}
+    show-codes: true

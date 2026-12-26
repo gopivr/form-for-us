@@ -284,15 +284,13 @@ export default function Profile() {
 
             // Propagate updated shop name or location to existing shop products
             if (oldShopName !== newShopName || oldShop.location !== newLocation) {
-                const shopProducts = allProducts.filter(p => p.vendor === oldShopName);
-                shopProducts.forEach(product => {
-                    updateProduct(product.id, {
-                        vendor: newShopName,
-                        shopLocation: newLocation,
-                        shopLat: resolvedLat,
-                        shopLng: resolvedLng
-                    });
-                });
+                const shopProducts = allProducts.filter(p => p.vendor === oldShopName && p.vendorId === user?.uid);
+                await Promise.all(shopProducts.map(product => updateProduct(product.id, {
+                    vendor: newShopName,
+                    shopLocation: newLocation,
+                    shopLat: resolvedLat,
+                    shopLng: resolvedLng
+                })));
                 if (selectedShopFilter === oldShopName) {
                     setSelectedShopFilter(newShopName);
                 }
@@ -302,24 +300,25 @@ export default function Profile() {
             setEditingShopIndex(null);
         } catch (err) {
             console.error('Error updating shop:', err);
+            alert('Error updating shop: ' + err.message);
         } finally {
             setIsUpdatingShop(false);
         }
     };
 
-    const handleDeleteShop = (index) => {
+    const handleDeleteShop = async (index) => {
         const shopToDelete = vendorShops[index];
         if (shopToDelete) {
             // Clean up products associated with the deleted shop name
-            const shopProducts = allProducts.filter(p => p.vendor === shopToDelete.shopName);
-            shopProducts.forEach(product => {
-                deleteProduct(product.id);
-            });
-
-            // Update user profile shops
+            const shopProducts = allProducts.filter(p => p.vendor === shopToDelete.shopName && p.vendorId === user?.uid);
             const updatedShops = vendorShops.filter((_, i) => i !== index);
-            updateProfile({ shops: updatedShops });
-            setDeletingShopIndex(null);
+            try {
+                await Promise.all(shopProducts.map(product => deleteProduct(product.id)));
+                await updateProfile({ shops: updatedShops });
+                setDeletingShopIndex(null);
+            } catch (err) {
+                alert('Error deleting shop: ' + err.message);
+            }
         }
     };
 
@@ -477,6 +476,7 @@ export default function Profile() {
             await deleteProduct(productId);
         } catch (err) {
             console.error('Error deleting product:', err);
+            alert('Error deleting product: ' + err.message);
         } finally {
             setDeletingProductId(null);
         }

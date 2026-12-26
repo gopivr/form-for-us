@@ -30,20 +30,12 @@ export default function ProductDetails() {
 
    useEffect(() => {
       if (!product?.vendor) return;
-      api.getUsers()
-         .then(data => {
-            if (Array.isArray(data)) {
-               data.forEach(u => {
-                  if (u.shops && Array.isArray(u.shops)) {
-                     const foundShop = u.shops.find(s => s.shopName?.trim().toLowerCase() === product.vendor?.trim().toLowerCase());
-                     if (foundShop && foundShop.socialLinks) {
-                        setVendorSocialLinks(foundShop.socialLinks);
-                     }
-                  }
-               });
-            }
-         })
-         .catch(err => console.error("Error fetching users for vendor social links:", err));
+      api.getPublicShops().then(shops => {
+         const shop = shops.find(s => s.shopName?.trim().toLowerCase() === product.vendor.trim().toLowerCase());
+         if (shop?.socialLinks) {
+            setVendorSocialLinks(shop.socialLinks);
+         }
+      });
    }, [product]);
 
    useEffect(() => {
@@ -77,6 +69,7 @@ export default function ProductDetails() {
                            setProduct({
                               ...match,
                               id: match.id || id,
+                              farmId: farmItem.id,
                               name: match.name,
                               price: Number(match.price) || 50,
                               unit: match.unit || 'kg',
