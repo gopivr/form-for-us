@@ -44,30 +44,12 @@ resource "aws_cloudfront_function" "ui" {
   code    = file("${path.module}/ui-router.js")
 }
 
-resource "aws_cloudfront_vpc_origin" "api" {
-  count = var.running ? 1 : 0
-
-  vpc_origin_endpoint_config {
-    name                   = "${var.project}-api"
-    arn                    = aws_lb.main[0].arn
-    http_port              = 80
-    https_port             = 443
-    origin_protocol_policy = "http-only"
-
-    origin_ssl_protocols {
-      items    = ["TLSv1.2"]
-      quantity = 1
-    }
-  }
-
-  # When turning off, the distribution must stop using this origin before it is
-  # deleted. Everything it depends on (load balancer, listener, target groups)
-  # needs the same setting, or Terraform reports a dependency cycle.
-  lifecycle {
-    create_before_destroy = true
-  }
-
-  depends_on = [aws_lb_listener.http, aws_internet_gateway.main]
+# Tells the API who is calling. Anything the visitor sends in this header is replaced.
+resource "aws_cloudfront_function" "api" {
+  name    = "${var.project}-api"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = file("${path.module}/api-viewer.js")
 }
 
 data "aws_cloudfront_cache_policy" "optimized" {
@@ -78,8 +60,9 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
-data "aws_cloudfront_origin_request_policy" "all_viewer" {
-  name = "Managed-AllViewer"
+# API Gateway only answers to its own host name.
+data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
+  name = "Managed-AllViewerExceptHostHeader"
 }
 
 data "aws_cloudfront_response_headers_policy" "security" {
@@ -102,14 +85,22 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   dynamic "origin" {
-    for_each = aws_cloudfront_vpc_origin.api
+    for_each = var.running ? [1] : []
     content {
       origin_id   = "api"
-      domain_name = aws_lb.main[0].dns_name
+      domain_name = trimprefix(aws_apigatewayv2_api.main.api_endpoint, "https://")
 
-      vpc_origin_config {
-        vpc_origin_id            = origin.value.id
-        origin_read_timeout      = 60
+      custom_header {
+        name  = "X-Origin-Secret"
+        value = random_password.secret["origin"].result
+      }
+
+      custom_origin_config {
+        http_port                = 80
+        https_port               = 443
+        origin_protocol_policy   = "https-only"
+        origin_ssl_protocols     = ["TLSv1.2"]
+        origin_read_timeout      = 35 # API Gateway answers within 30
         origin_keepalive_timeout = 30
       }
     }
@@ -131,7 +122,7 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   dynamic "ordered_cache_behavior" {
-    for_each = aws_cloudfront_vpc_origin.api
+    for_each = var.running ? [1] : []
     content {
       path_pattern             = "/api/*"
       target_origin_id         = "api"
@@ -140,7 +131,12 @@ resource "aws_cloudfront_distribution" "main" {
       cached_methods           = ["GET", "HEAD"]
       compress                 = true
       cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
-      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.api.arn
+      }
     }
   }
 

@@ -97,8 +97,8 @@ resource "aws_ecs_task_definition" "main" {
   family                   = var.project
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  cpu                      = 1024
-  memory                   = 3072
+  cpu                      = 512
+  memory                   = 2048
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
   container_definitions    = jsonencode(local.container_definitions)
@@ -122,9 +122,7 @@ resource "aws_ecs_service" "main" {
   enable_execute_command = true
   propagate_tags         = "SERVICE"
 
-  # Startup takes a few minutes; ignore load balancer health checks until then.
-  health_check_grace_period_seconds = 600
-  wait_for_steady_state             = true
+  wait_for_steady_state = true
 
   capacity_provider_strategy {
     capacity_provider = var.use_spot ? "FARGATE_SPOT" : "FARGATE"
@@ -137,10 +135,10 @@ resource "aws_ecs_service" "main" {
     assign_public_ip = true
   }
 
-  load_balancer {
-    target_group_arn = local.foundation.target_group_arn
-    container_name   = "api-gateway"
-    container_port   = 8080
+  service_registries {
+    registry_arn   = local.foundation.discovery_service_arn
+    container_name = "api-gateway"
+    container_port = 8080
   }
 
   # Start the new task before stopping the old one, and go back if it fails.

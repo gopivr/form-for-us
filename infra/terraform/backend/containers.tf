@@ -1,8 +1,11 @@
 # All containers run in one Fargate task and talk over localhost, as in local
-# development. One task needs one public IP and shares its spare memory, which
-# is what keeps nine containers within the budget.
+# development, because every task needs its own public IP and spare memory.
 #
-# Measured with these settings and a 3 GB limit: about 1.9 GB used.
+# The domain services (account, catalog, supply, commerce, fulfillment) are not
+# deployed, because the web app does not use them. /api/v1 is therefore offline.
+#
+# Measured with 0.5 vCPU and 2 GB: about 0.7 GB used, two minutes to start with
+# an empty database, and about 100 requests per second.
 
 locals {
   site_url  = "https://${local.foundation.domain_name}"
@@ -10,56 +13,27 @@ locals {
   jdbc_url  = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg"
   java_opts = "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -Xmx160m"
 
+  # Keycloak is only reached from inside the task, so its keys come over localhost.
   spring_env = {
     JAVA_OPTS                       = local.java_opts
     OIDC_ISSUER_URI                 = local.issuer
     OIDC_JWK_SET_URI                = "http://localhost:8180/realms/fresveg/protocol/openid-connect/certs"
     OTEL_TRACES_SAMPLER_PROBABILITY = "0" # there is no trace collector
-    ACCOUNT_BASE_URL                = "http://localhost:8081"
-    CATALOG_BASE_URL                = "http://localhost:8082"
-    SUPPLY_BASE_URL                 = "http://localhost:8083"
-    COMMERCE_BASE_URL               = "http://localhost:8084"
-    FULFILLMENT_BASE_URL            = "http://localhost:8085"
-    MARKETPLACE_BASE_URL            = "http://localhost:8086"
   }
 
-  domain_services = {
-    account     = 8081
-    catalog     = 8082
-    supply      = 8083
-    commerce    = 8084
-    fulfillment = 8085
-  }
-
-  # Listen on 127.0.0.1 by default, so they are not reachable from outside the task.
-  domain_containers = {
-    for name, port in local.domain_services : "${name}-service" => {
-      environment = merge(local.spring_env, {
-        OIDC_AUDIENCE = "fresveg-${name}"
-        DB_URL        = "${local.jdbc_url}?sslmode=require"
-        DB_POOL_SIZE  = "3"
-      })
-      secrets = {
-        DB_PASSWORD           = local.foundation.secret_arns["db/${name}"]
-        MIGRATION_DB_PASSWORD = local.foundation.secret_arns["db/${name}_migrator"]
-      }
-      health = { port = port, path = "/actuator/health" }
-    }
-  }
-
-  containers = merge(local.domain_containers, {
+  containers = {
     api-gateway = {
       environment = merge(local.spring_env, {
         SERVER_ADDRESS          = "0.0.0.0"
         OIDC_AUDIENCE           = "fresveg-gateway"
         GATEWAY_ALLOWED_ORIGINS = local.site_url
-        GATEWAY_TRUSTED_PROXIES = "2" # CloudFront and the load balancer
+        MARKETPLACE_BASE_URL    = "http://localhost:8086"
       })
-      secrets = {}
+      secrets = { GATEWAY_ORIGIN_SECRET = local.foundation.secret_arns["origin"] }
       health  = { port = 8080, path = "/actuator/health" }
     }
 
-    # Not routed by the load balancer: only the services in this task use it.
+    # Not reachable from outside: only the services in this task use it.
     keycloak = {
       environment = {
         KC_HTTP_ENABLED             = "true"
@@ -79,17 +53,14 @@ locals {
       health = { port = 9000, path = "/health/ready" }
     }
 
-    # The API of the web app.
+    # The API of the web app. Listens on 127.0.0.1 by default.
     marketplace-service = {
-      environment = {
-        JAVA_OPTS        = local.java_opts
-        DB_URL           = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg_db?sslmode=require"
-        DB_POOL_SIZE     = "5"
-        SITE_URL         = local.site_url
-        OIDC_ISSUER_URI  = local.issuer
-        OIDC_JWK_SET_URI = local.spring_env.OIDC_JWK_SET_URI
-        KEYCLOAK_URL     = "http://localhost:8180"
-      }
+      environment = merge(local.spring_env, {
+        DB_URL       = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg_db?sslmode=require"
+        DB_POOL_SIZE = "5"
+        SITE_URL     = local.site_url
+        KEYCLOAK_URL = "http://localhost:8180"
+      })
       secrets = merge(
         {
           DB_PASSWORD             = local.foundation.secret_arns["db/web"]
@@ -100,7 +71,7 @@ locals {
       )
       health = { port = 8086, path = "/actuator/health" }
     }
-  })
+  }
 
   # Creates roles and schemas, then exits. Everything else waits for it.
   bootstrap_container = {

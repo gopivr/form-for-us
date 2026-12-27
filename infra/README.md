@@ -4,25 +4,24 @@ Terraform and GitHub Actions for running FresVeg on AWS in `us-east-1`.
 
 | Workflow | What it does | Runs |
 | --- | --- | --- |
-| **Foundation** | Creates or updates Route 53, certificate, network, load balancer, ECS cluster, database and CDN, then runs Backend and Frontend. Also turns everything back on. | By hand |
+| **Foundation** | Creates or updates Route 53, certificate, network, API Gateway, ECS cluster, database and CDN, then runs Backend and Frontend. Also turns everything back on. | By hand |
 | **Backend** | Tests and builds the services, pushes images to ECR, deploys them to Fargate | On changes to `main`, or by hand |
 | **Frontend** | Builds the UI and publishes it to S3 and CloudFront | On changes to `main`, or by hand |
-| **Destroy** | Removes the services, cluster and load balancer, and stops the database | By hand, after typing `destroy` |
+| **Destroy** | Takes the API offline, removes the services and cluster, and stops the database | By hand, after typing `destroy` |
 
 ```mermaid
 flowchart LR
   User --> CF[CloudFront + certificate]
   R53[Route 53] -.-> CF
   CF -->|pages| S3[S3]
-  CF -->|/api| ALB[Internal load balancer]
+  CF -->|/api| AGW[API Gateway]
   subgraph Fargate task
-    GW[API gateway]
-    GW -->|/api| MKT[Marketplace service]
-    GW -->|/api/v1| SVC[5 domain services]
+    GW[Gateway service]
+    GW --> MKT[Marketplace service]
     MKT --> KC[Keycloak]
   end
-  ALB --> GW
-  MKT & SVC & KC --> DB[(RDS PostgreSQL)]
+  AGW -->|VPC link| GW
+  MKT & KC --> DB[(RDS PostgreSQL)]
 ```
 
 ## First-time setup
@@ -66,25 +65,33 @@ Per month, running all day, before tax. Prices checked in December 2026.
 
 | Item | On | Off |
 | --- | ---: | ---: |
-| Load balancer | $17 | – |
-| Fargate Spot, ARM, 1 vCPU / 3 GB | $9–13 | – |
+| Fargate Spot, ARM, 0.5 vCPU / 2 GB | $5–7 | – |
 | Public IPv4 address for the task | $3.65 | – |
 | RDS `db.t4g.micro` | $11.70 | – |
 | Database storage, 20 GB | $2.30 | $2.30 |
-| Route 53, images, logs, S3 | $1–2 | $1 |
-| **Total** | **$45–49** | **about $3.50** |
+| Route 53, images, logs, S3 | $1.50–2.50 | $1.50 |
+| API Gateway | under $1 | – |
+| **Total** | **$24–28** | **about $4** |
 
-The Spot price changes over time, and the range assumes a discount of 60–70%. Heavy traffic adds load balancer and
-data transfer charges. The budget only sends emails, at 80% actual and 100% forecast; it does not stop anything.
+The Spot price changes over time, and the range assumes a discount of 60–70%. API Gateway costs about $1 per million
+requests. Heavy traffic also adds data transfer charges. The budget alert is set to $30. It only sends emails, at 80%
+actual and 100% forecast; it does not stop anything, and it counts everything in the AWS account.
 
 Choices that keep the cost down, and what they mean:
 
+- **API Gateway instead of a load balancer.** A request may take at most 30 seconds, and a request or response may be at
+  most 10 MB. Uploaded photos are part of the product lists, so the UI shrinks them to about 0.1–0.4 MB. A shop with
+  many dozens of uploaded photos will still reach the limit; the photos then need to move to S3.
+- **The domain services are not deployed.** The web app does not use them, so `/api/v1` is offline. To deploy one, add
+  its image (`foundation/compute.tf`, `scripts/images.sh`), database roles (`foundation/database.tf`) and container
+  (`backend/containers.tf`), and give the task more memory.
 - **All services share one Fargate task.** Separate tasks would each need a public IP and spare memory. The downside
   is that they are deployed and restarted together.
 - **Fargate Spot.** AWS can take the machine back with two minutes' notice, which means a few minutes offline while the
   task restarts, or longer if no Spot capacity is available. Set the repository variable `USE_SPOT` to `false` to avoid
-  this; the total is then about $67.
-- **No NAT gateway.** The task has a public IP for outbound traffic. Inbound traffic is blocked except from the load balancer.
+  this; the total is then about $37.
+- **No NAT gateway.** The task has a public IP for outbound traffic. Inbound traffic is blocked except from API Gateway, and the gateway
+  service only answers requests that came through CloudFront.
 - **One small database without a standby.** Backups are kept for 7 days.
 
 ## Troubleshooting

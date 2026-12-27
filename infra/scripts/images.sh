@@ -2,7 +2,7 @@
 # Usage: images.sh tag | missing | build IMAGE...
 # Run from the repository root.
 set -euo pipefail
-images="db-bootstrap keycloak marketplace-service api-gateway account-service catalog-service supply-service commerce-service fulfillment-service"
+images="db-bootstrap keycloak marketplace-service api-gateway"
 
 # A hash of everything that goes into the images. The same source always gives
 # the same tag, so a rebuild of the environment reuses existing images.

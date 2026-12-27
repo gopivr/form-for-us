@@ -75,5 +75,6 @@ gateway:
     allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
   rate-limit:
     requests-per-minute: ${GATEWAY_RATE_LIMIT_PER_MINUTE:600}
-    # How many proxies in front of the gateway add an address to X-Forwarded-For.
-    trusted-proxies: ${GATEWAY_TRUSTED_PROXIES:0}
+  # CloudFront sends this secret in X-Origin-Secret and the visitor's address in X-Viewer-Address.
+  # When set, requests without it are refused, so nobody can go around CloudFront.
+  origin-secret: ${GATEWAY_ORIGIN_SECRET:}

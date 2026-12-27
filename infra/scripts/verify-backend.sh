@@ -9,7 +9,7 @@ if [ "$expected" != "$running" ]; then
   exit 1
 fi
 
-for path in /api/health /api/v1/catalog/products; do
+for path in /api/health /api/products; do
   curl --fail --silent --show-error --output /dev/null \
     --retry 10 --retry-delay 15 --retry-all-errors --max-time 30 "https://${DOMAIN_NAME}${path}"
   echo "OK ${path}"
