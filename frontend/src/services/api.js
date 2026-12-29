@@ -110,6 +110,8 @@ function normalizeProduct(item) {
   const rawInitial = item.initialStock !== undefined ? item.initialStock : item.initial_stock;
   const stockQuantity = rawStock !== undefined && rawStock !== null ? Number(rawStock) : 100;
   const initialStock = rawInitial !== undefined && rawInitial !== null ? Math.max(stockQuantity, Number(rawInitial)) : Math.max(stockQuantity, 100);
+  const rawMinQty = item.minOrderQty !== undefined ? item.minOrderQty : item.min_order_qty;
+  const minOrderQty = rawMinQty !== undefined && rawMinQty !== null && Number(rawMinQty) > 0 ? Math.max(1, Math.floor(Number(rawMinQty))) : 1;
 
   return {
     ...item,
@@ -123,8 +125,9 @@ function normalizeProduct(item) {
     unit: item.unit || item.baseUnit || 'kg',
     stockQuantity,
     initialStock,
+    minOrderQty,
     image: (item.images && item.images.length > 0 ? item.images[0] : item.image) || '/cherry_tomatoes.png',
-    vendor: item.vendorName || item.vendor || 'FresVeg Direct Farm',
+    vendor: item.vendorName || item.vendor || 'FarmForUs Direct Farm',
     organic: item.organic !== undefined ? item.organic : true,
     rating: Number(item.rating || 4.8)
   };
@@ -149,7 +152,11 @@ function normalizeCategory(cat) {
 export const api = {
   // --- Accounts ---
   getAuthMe: () => request('/api/auth/me'),
-  loginUser: (email, password) => requestWithoutToken('/api/auth/login', { email, password }),
+  loginUser: (identifier, password, method = 'email') => {
+    const value = (identifier || '').trim();
+    const isPhone = method === 'phone' || (method !== 'email' && !value.includes('@'));
+    return requestWithoutToken('/api/auth/login', isPhone ? { phone: value, password } : { email: value, password });
+  },
   registerUser: (userData) => requestWithoutToken('/api/auth/register', userData),
   forgotPassword: (email) => requestWithoutToken('/api/auth/forgot-password', { email }),
   resetPassword: ({ email, otp, newPassword }) => requestWithoutToken('/api/auth/reset-password', { email, otp, newPassword }),

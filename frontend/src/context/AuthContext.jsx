@@ -54,10 +54,10 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, logout);
   }, []);
 
-  // Keycloak OIDC Login
-  const login = async (email, password) => {
+  // Keycloak OIDC Login (email or mobile number)
+  const login = async (identifier, password, method = 'email') => {
     try {
-      const response = await api.loginUser(email, password);
+      const response = await api.loginUser(identifier, password, method);
       const { user: userObj } = response;
       storeTokens(response);
       remember(userObj, userObj);
@@ -69,15 +69,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Keycloak OIDC Register
-  const register = async (email, password, displayName, role = 'customer', phone = '') => {
+  // Keycloak OIDC Register (supports email or phone OTP verification)
+  const register = async (email, password, displayName, role = 'customer', phone = '', verificationChannel = 'email') => {
     try {
       const response = await api.registerUser({
         email,
         password,
         displayName,
         role,
-        phone
+        phone,
+        verificationChannel
       });
       const { user: userObj, verification } = response;
       storeTokens(response);

@@ -33,6 +33,10 @@ export default function Auth() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // Login & Registration OTP channel: 'email' | 'phone'
+  const [loginMethod, setLoginMethod] = useState('email');
+  const [registerOtpChannel, setRegisterOtpChannel] = useState('phone');
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -88,27 +92,37 @@ export default function Auth() {
 
     try {
       if (mode === 'login') {
-        await login(formData.email, formData.password);
+        const identifier = loginMethod === 'phone' ? formData.phone.trim() : formData.email.trim();
+        await login(identifier, formData.password, loginMethod);
         navigate(redirect);
       } else {
         const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim() || 'User';
+        const phoneValue = formData.phone.trim();
+        if (registerOtpChannel === 'phone' && phoneValue.replace(/\D/g, '').length < 7) {
+          setError('Please enter a valid mobile number (at least 7 digits) to receive your OTP.');
+          setSubmitting(false);
+          return;
+        }
         const createdUser = await register(
           formData.email,
           formData.password,
           fullName,
           formData.role,
-          formData.phone.trim()
+          phoneValue,
+          registerOtpChannel
         );
+        const activeChannel = createdUser?.verification?.channel === 'phone' ? 'phone' : registerOtpChannel;
+        const activeTarget = activeChannel === 'phone' ? phoneValue : formData.email.trim().toLowerCase();
         setVerifyEmail(formData.email.trim().toLowerCase());
-        setVerifyPhone(formData.phone.trim());
-        setVerifyChannel('email');
+        setVerifyPhone(phoneValue);
+        setVerifyChannel(activeChannel);
         setVerifyOtp('');
         setOtpSent(true);
         setVerifiedEmailDone(Boolean(createdUser?.emailVerified));
         setVerifiedPhoneDone(Boolean(createdUser?.phoneVerified));
         setDevOtpPreview(createdUser?.verification?.devOtp || '');
         setStatusMessage(
-          `Account created! Enter the 6-digit verification code for ${formData.email.trim().toLowerCase()} below, or verify later in your profile.`
+          `Account created! Enter the 6-digit ${activeChannel === 'phone' ? 'SMS' : 'email'} verification code sent to ${activeTarget} below, or verify later in your profile.`
         );
         setMode('verify');
       }
@@ -242,11 +256,11 @@ export default function Auth() {
   const headerCopy = {
     login: {
       title: 'Welcome Back',
-      subtitle: 'Sign in to access your FresVeg account'
+      subtitle: 'Sign in to access your FarmForUs account'
     },
     register: {
       title: 'Create Account',
-      subtitle: 'Join FresVeg and start your direct harvest journey'
+      subtitle: 'Join FarmForUs and start your direct harvest journey'
     },
     forgot: {
       title: 'Forgot Password?',
@@ -261,6 +275,22 @@ export default function Auth() {
       subtitle: 'Confirm ownership of your email address or phone number via OTP'
     }
   }[mode];
+
+  const handleGoogleSignIn = () => {
+    setError('');
+    const kcUrl = (import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8180').replace(/\/+$/, '');
+    const kcRealm = import.meta.env.VITE_KEYCLOAK_REALM || 'fresveg';
+    const kcClientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'fresveg';
+    const redirectUri = `${window.location.origin}/auth`;
+    const params = new URLSearchParams({
+      client_id: kcClientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid profile email',
+      kc_idp_hint: 'google'
+    });
+    window.location.href = `${kcUrl}/realms/${kcRealm}/protocol/openid-connect/auth?${params.toString()}`;
+  };
 
   return (
     <div className="min-h-[85vh] flex items-center justify-center p-4 sm:p-6">
@@ -321,20 +351,105 @@ export default function Auth() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5 pl-1">Email Address</label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200/80 focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all outline-none text-sm" placeholder="you@example.com" />
+              {mode === 'login' && (
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200/70 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => { setLoginMethod('email'); setError(''); }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                      loginMethod === 'email'
+                        ? 'bg-white text-emerald-700 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Mail size={14} />
+                    <span>Email Login</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setLoginMethod('phone'); setError(''); }}
+                    className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                      loginMethod === 'phone'
+                        ? 'bg-white text-emerald-700 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Phone size={14} />
+                    <span>Mobile Login</span>
+                  </button>
                 </div>
-              </div>
+              )}
+
+              {(mode === 'register' || loginMethod === 'email') && (
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5 pl-1">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                    <input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200/80 focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all outline-none text-sm" placeholder="you@example.com" />
+                  </div>
+                </div>
+              )}
+
+              {(mode === 'register' || loginMethod === 'phone') && (
+                <div>
+                  <div className="flex items-center justify-between mb-1.5 px-1">
+                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                      {mode === 'login' ? 'Mobile Number' : 'Mobile Number (For Login & OTP)'}
+                    </label>
+                    {mode === 'register' && (
+                      <span className="text-[10px] font-bold text-emerald-700">
+                        {registerOtpChannel === 'phone' ? 'Required for OTP' : 'Optional'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                    <input
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      required={
+                        (mode === 'login' && loginMethod === 'phone') ||
+                        (mode === 'register' && registerOtpChannel === 'phone')
+                      }
+                      className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200/80 focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all outline-none text-sm"
+                      placeholder="e.g. +234 800 000 0000"
+                    />
+                  </div>
+                </div>
+              )}
 
               {mode === 'register' && (
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5 pl-1">Phone Number (For Delivery & OTP)</label>
-                  <div className="relative">
-                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                    <input type="tel" name="phone" value={formData.phone} onChange={handleChange} className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200/80 focus:border-brand focus:ring-4 focus:ring-brand/10 transition-all outline-none text-sm" placeholder="e.g. +234 800 000 0000" />
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5 pl-1">
+                    Send Registration OTP To
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200/70">
+                    <button
+                      type="button"
+                      onClick={() => { setRegisterOtpChannel('phone'); setError(''); }}
+                      className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                        registerOtpChannel === 'phone'
+                          ? 'bg-white text-emerald-700 shadow-sm'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <Phone size={13} />
+                      <span>Mobile OTP</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setRegisterOtpChannel('email'); setError(''); }}
+                      className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                        registerOtpChannel === 'email'
+                          ? 'bg-white text-emerald-700 shadow-sm'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <Mail size={13} />
+                      <span>Email OTP</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -421,6 +536,29 @@ export default function Auth() {
                     <ArrowRight size={16} />
                   </>
                 )}
+              </button>
+
+              <div className="relative my-4 flex items-center">
+                <div className="flex-grow border-t border-gray-200" />
+                <span className="mx-3 flex-shrink text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  or
+                </span>
+                <div className="flex-grow border-t border-gray-200" />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={loading || submitting}
+                className="w-full bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-700 font-semibold py-3 px-4 rounded-2xl border border-gray-200 shadow-xs hover:shadow-sm transition-all flex items-center justify-center gap-3 text-sm cursor-pointer"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
+                  <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z" />
+                </svg>
+                <span>{mode === 'login' ? 'Continue with Google' : 'Sign up with Google'}</span>
               </button>
             </form>
           )}
