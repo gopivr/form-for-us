@@ -21,7 +21,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** User profiles, and the shops that are part of a vendor's profile. */
 @Component
 public class Accounts {
-    private static final Set<String> SELF_CHOSEN_ROLES = Set.of(Roles.CUSTOMER, Roles.VENDOR, Roles.RIDER);
+    private static final Set<String> SELF_CHOSEN_ROLES = Set.of(Roles.CUSTOMER, Roles.FARM_OWNER, Roles.HUB_OWNER, Roles.VENDOR, Roles.RIDER);
     /** Every place that refers to a user, for when a user gets a new id. */
     private static final List<String> USER_REFERENCES = List.of("products.vendor_id", "shops.vendor_id",
             "farms.owner_id", "farms.vendor_id", "orders.customer_id", "orders.delivery_boy_id", "notifications.user_id",
@@ -40,6 +40,26 @@ public class Accounts {
 
     public Row byEmail(String email) {
         return db.first("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", email);
+    }
+
+    public Row byPhone(String rawPhone) {
+        String normalized = phone(rawPhone);
+        String digits = normalized.replace("+", "");
+        if (digits.length() < 7) {
+            return null;
+        }
+        Row exact = db.first("SELECT * FROM users WHERE REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g') = ? LIMIT 1",
+                digits);
+        if (exact != null) {
+            return exact;
+        }
+        if (digits.length() >= 10) {
+            String last10 = digits.substring(digits.length() - 10);
+            return db.first(
+                    "SELECT * FROM users WHERE RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = ? LIMIT 1",
+                    last10);
+        }
+        return null;
     }
 
     public Row byIdOrEmail(String idOrEmail) {

@@ -36,7 +36,8 @@ public class FarmController {
             Map.entry("farmProducts", "farm_products"), Map.entry("stayList", "stay_list"),
             Map.entry("activities", "activities"), Map.entry("amenities", "amenities"), Map.entry("cropPhotos", "crop_photos"),
             Map.entry("livestockPhotos", "livestock_photos"), Map.entry("kidsPhotos", "kids_photos"),
-            Map.entry("accommodationPhotos", "accommodation_photos"), Map.entry("gallery", "gallery"));
+            Map.entry("accommodationPhotos", "accommodation_photos"), Map.entry("gallery", "gallery"),
+            Map.entry("equipment", "equipment"));
 
     private final Farms farms;
     private final Bookings bookings;
@@ -104,18 +105,29 @@ public class FarmController {
             throw ApiException.badRequest("Prices cannot be negative.");
         }
         String costType = price == null ? null : price.signum() == 0 ? "free" : "payable";
+        Boolean providesEquipment = body.has("providesEquipment") && !body.get("providesEquipment").isNull()
+                ? body.get("providesEquipment").asBoolean()
+                : null;
         db.update("""
                 UPDATE farms SET name = COALESCE(?, name), farm_name = COALESCE(?, farm_name, name),
                     location = COALESCE(?, location), image = COALESCE(?, image), description = COALESCE(?, description),
                     cost_per_person = COALESCE(?, cost_per_person), price_per_person = COALESCE(?, price_per_person),
                     cost_type = COALESCE(?, cost_type), accommodation_price = COALESCE(?, accommodation_price),
                     social_links = COALESCE(?::jsonb, social_links), visit_days = COALESCE(?, visit_days),
-                    visit_timings = COALESCE(?, visit_timings), rating = COALESCE(?, rating), updated_at = now()
+                    visit_timings = COALESCE(?, visit_timings), acres = COALESCE(?, acres),
+                    current_crop = COALESCE(?, current_crop), current_crop_date = COALESCE(?, current_crop_date),
+                    provides_equipment = COALESCE(?, provides_equipment), equipment_notes = COALESCE(?, equipment_notes),
+                    rating = COALESCE(?, rating), updated_at = now()
                 WHERE id = ?""",
                 name, name, location, Json.text(body, "image"),
                 body.hasNonNull("description") ? body.get("description").asString() : null, price, price, costType, stayPrice,
                 body.path("socialLinks").isObject() ? body.get("socialLinks") : null,
                 Json.text(body, "visitDays"), Json.text(body, "visitTimings"),
+                body.hasNonNull("acres") ? body.get("acres").asString() : null,
+                body.hasNonNull("currentCrop") ? body.get("currentCrop").asString() : null,
+                body.hasNonNull("currentCropDate") ? body.get("currentCropDate").asString() : null,
+                providesEquipment,
+                body.hasNonNull("equipmentNotes") ? body.get("equipmentNotes").asString() : null,
                 user.isAdmin() ? Json.number(body, "rating") : null, id); // owners cannot rate themselves
         for (var list : LISTS.entrySet()) {
             if (body.path(list.getKey()).isArray()) {

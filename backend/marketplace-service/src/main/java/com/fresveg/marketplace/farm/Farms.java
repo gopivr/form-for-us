@@ -80,6 +80,12 @@ public class Farms {
                 "accommodationPrice", farm.number("accommodation_price", BigDecimal.ZERO),
                 "visitDays", farm.text("visit_days", "Weekends Only"),
                 "visitTimings", farm.text("visit_timings", "Morning 9AM – 6PM"),
+                "acres", farm.text("acres", ""),
+                "currentCrop", farm.text("current_crop", ""),
+                "currentCropDate", farm.text("current_crop_date", ""),
+                "providesEquipment", farm.flag("provides_equipment"),
+                "equipment", farm.array("equipment"),
+                "equipmentNotes", farm.text("equipment_notes", ""),
                 "rating", farm.number("rating", new BigDecimal("4.8")),
                 "createdAt", farm.time("created_at"), "updatedAt", farm.time("updated_at"));
     }

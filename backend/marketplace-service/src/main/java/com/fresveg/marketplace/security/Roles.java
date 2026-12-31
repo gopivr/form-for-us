@@ -14,6 +14,8 @@ public class Roles {
     public static final String ADMIN = "admin";
     public static final String CUSTOMER = "customer";
     public static final String VENDOR = "vendor";
+    public static final String FARM_OWNER = "farm_owner";
+    public static final String HUB_OWNER = "hub_owner";
     public static final String RIDER = "delivery_person";
 
     public record PermissionInfo(String key, String label, String category, String description) {}
@@ -51,6 +53,10 @@ public class Roles {
     public static final Map<String, RoleInfo> ROLES = ordered(
             Map.entry("customer", new RoleInfo("Customer",
                     "Browse marketplace, place orders, and book farm visits")),
+            Map.entry("farm_owner", new RoleInfo("Farm Owner",
+                    "List farm visits, rooms, eco tents, and welcome customers directly")),
+            Map.entry("hub_owner", new RoleInfo("Produce Hub Owner",
+                    "Operate produce hubs, manage catalog products, and fulfill orders")),
             Map.entry("vendor", new RoleInfo("Vendor",
                     "Operate storefronts, manage catalog products, farms, and payouts")),
             Map.entry("delivery_person", new RoleInfo("Delivery Partner",
@@ -60,6 +66,8 @@ public class Roles {
 
     public static final Map<String, List<String>> DEFAULTS = ordered(
             Map.entry(CUSTOMER, List.of("marketplace:browse", "orders:place", "farms:book")),
+            Map.entry(FARM_OWNER, List.of("marketplace:browse", "orders:place", "farms:book", "farms:manage", "payouts:view")),
+            Map.entry(HUB_OWNER, List.of("marketplace:browse", "orders:place", "farms:book", "shop:manage", "catalog:manage", "payouts:view")),
             Map.entry(VENDOR, List.of("marketplace:browse", "orders:place", "farms:book", "shop:manage", "catalog:manage", "farms:manage", "payouts:view")),
             Map.entry(RIDER, List.of("marketplace:browse", "delivery:fulfill")),
             Map.entry(ADMIN, PERMISSIONS.stream().map(PermissionInfo::key).toList()));

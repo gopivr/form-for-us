@@ -50,15 +50,25 @@ class AuthController {
         String email = email(body);
         String password = newPassword(body, "password");
         String name = Json.textOr("FresVeg User", body, "displayName");
+        String phone = Accounts.phone(Json.text(body, "phone"));
+        if (!phone.isEmpty() && phone.replace("+", "").length() >= 7 && accounts.byPhone(phone) != null) {
+            throw ApiException.conflict("An account with this mobile number already exists. Sign in with your mobile number instead.");
+        }
+        boolean verifyPhone = "phone".equalsIgnoreCase(Json.textOr("email", body, "verificationChannel"));
+        if (verifyPhone && phone.replace("+", "").length() < 7) {
+            throw ApiException.badRequest("Please enter a valid mobile number with at least 7 digits for OTP verification.");
+        }
         String id = accounts.byEmail(email) != null ? null : keycloak.createUser(email, password, name, false);
         if (id == null) {
             throw ApiException.conflict("An account with this email address already exists. Sign in or use \"Forgot password\".");
         }
-        Row user = accounts.create(id, email, name, Json.text(body, "role"), Accounts.phone(Json.text(body, "phone")));
+        Row user = accounts.create(id, email, name, Json.text(body, "role"), phone);
 
-        Map<String, Object> verification = Json.map("channel", "email", "target", email);
+        String channel = verifyPhone ? "phone" : "email";
+        String target = verifyPhone ? phone : email;
+        Map<String, Object> verification = Json.map("channel", channel, "target", target);
         try {
-            put(verification, codes.send(id, name, Purpose.EMAIL, email));
+            put(verification, codes.send(id, name, verifyPhone ? Purpose.PHONE : Purpose.EMAIL, target));
         } catch (ApiException e) {
             verification.put("deliveryMode", "unavailable"); // can be done later in the profile
         }
@@ -70,11 +80,29 @@ class AuthController {
 
     @PostMapping("/auth/login")
     Map<String, Object> login(@RequestBody JsonNode body) {
-        var session = keycloak.login(email(body), password(body, "password"));
+        String loginEmail = resolveLoginEmail(body);
+        var session = keycloak.login(loginEmail, password(body, "password"));
         Row user = accounts.afterLogin(session.claims());
         Map<String, Object> response = session(session);
         response.put("user", Accounts.json(user));
         return response;
+    }
+
+    private String resolveLoginEmail(JsonNode body) {
+        String rawPhone = Json.textOr("", body, "phone");
+        String rawEmail = Json.textOr("", body, "email");
+        if (!rawPhone.isEmpty() || (!rawEmail.isEmpty() && !rawEmail.contains("@"))) {
+            String targetPhone = !rawPhone.isEmpty() ? rawPhone : rawEmail;
+            if (Accounts.phone(targetPhone).replace("+", "").length() < 7) {
+                throw ApiException.badRequest("Please enter a valid mobile number.");
+            }
+            Row byPhone = accounts.byPhone(targetPhone);
+            if (byPhone == null || byPhone.text("email", "").isBlank()) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "No account found with this mobile number.");
+            }
+            return byPhone.text("email").toLowerCase();
+        }
+        return email(body);
     }
 
     @PostMapping("/auth/refresh")

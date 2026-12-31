@@ -11,3 +11,9 @@ databaseChangeLog:
   - include:
       file: changelog/003-starter-catalog.sql
       relativeToChangelogFile: true
+  - include:
+      file: changelog/004-farm-acres-and-equipment.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changelog/005-farm-current-crop.sql
+      relativeToChangelogFile: true
