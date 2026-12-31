@@ -414,7 +414,7 @@ export default function Marketplace({
   const moreStays = activeStayFarm ? stayFarms.filter((f) => f.id !== activeStayFarm.id).slice(0, 3) : [];
   const backTarget = history.at(-1) ?? { tab: homeTab };
   const backLabelFor = (entry) => entry.tab === "Farm" ? "Visit Farms" : entry.tab === "Stay" ? "Farm Stays" : entry.tab;
-  const showBackBar = tab !== "Farm" && tab !== "Stay" && tab !== "Hub" && tab !== homeTab && (secondaryTabs.includes(tab) || history.length > 0);
+  const showBackBar = tab !== "Farm" && tab !== "Stay" && tab !== "Hub" && tab !== "Visit Farms" && tab !== "Farm Stays" && tab !== "Hubs" && tab !== homeTab && (secondaryTabs.includes(tab) || history.length > 0);
   const bookingStatusClass = (state) => {
     if (state === "Confirmed") return "bg-brand text-white";
     if (state === "Cancelled" || state === "Declined") return "bg-[#fff0e8] text-[#863817]";
@@ -510,7 +510,7 @@ export default function Marketplace({
   ><CalendarDays size={17} />
                     Bookings
                   </button></>}</nav><div className="flex items-center gap-3"><button type="button" onClick={() => open("support")} className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-brand"><CircleHelp size={16} /> Need help?
-              </button><button type="button" className={iconButton} onClick={() => open("notifications")} aria-label="Booking updates"><Bell size={19} /></button></div></div></div></header><main className={`${wrap} min-h-[60vh] ${tab === "Home" || tab === "Farm" || tab === "Stay" || showBackBar ? "pt-4 sm:pt-6" : "pt-7 sm:pt-10"} pb-12`}>
+              </button><button type="button" className={iconButton} onClick={() => open("notifications")} aria-label="Booking updates"><Bell size={19} /></button></div></div></div></header><main className={`${wrap} min-h-[60vh] ${tab === "Home" || tab === "Visit Farms" || tab === "Farm Stays" || tab === "Hubs" || tab === "Farm" || tab === "Stay" || showBackBar ? "pt-4 sm:pt-6" : "pt-7 sm:pt-10"} pb-12`}>
     <div className={isHost && viewer ? "grid gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start" : ""}>
       {isHost && viewer && (
         <aside className="hidden lg:block sticky top-[132px] rounded-[24px] border border-line bg-white p-3.5 shadow-[0_6px_22px_#0b3b1e08]">
