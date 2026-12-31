@@ -265,13 +265,11 @@ export default function ProductDetails() {
                   </div>
 
                   <div className="flex flex-col">
-                     <span className="text-[11px] text-slate-400 line-through mb-0.5">M.R.P: ₦{parseFloat(product.mrp || (product.price * 1.25)).toFixed(2)}</span>
-                     <div className="flex items-baseline gap-1">
-                        <span className="text-2xl sm:text-3xl font-black text-slate-800 font-sans">₦{parseFloat(product.price).toFixed(2)}</span>
-                        <span className="text-xs text-slate-400 font-semibold font-headings">/ {product.unit}</span>
-                     </div>
-                     <span className="text-emerald-600 font-bold text-[11px] mt-0.5 flex items-center gap-1">
-                        <ShieldCheck size={13} /> Inclusive of all taxes
+                     <span className="text-sm sm:text-base font-extrabold text-emerald-700 font-headings">
+                        Community Farm Service
+                     </span>
+                     <span className="text-xs text-slate-500 font-semibold font-body mt-0.5">
+                        Unit: {product.unit} · Direct from local farm
                      </span>
                   </div>
                </div>
@@ -527,9 +525,8 @@ export default function ProductDetails() {
 
                            <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
                               <div>
-                                 <span className="text-xs text-slate-400 line-through block">₦{parseFloat(item.mrp || (item.price * 1.25)).toFixed(2)}</span>
-                                 <span className="font-black text-slate-800 text-base font-sans">₦{parseFloat(item.price).toFixed(2)}</span>
-                                 <span className="text-[10px] text-slate-400 font-medium"> / {item.unit || 'kg'}</span>
+                                 <span className="font-bold text-emerald-700 text-xs block">Direct Farm Service</span>
+                                 <span className="text-[10px] text-slate-400 font-medium">per {item.unit || 'kg'}</span>
                               </div>
 
                               {(() => {

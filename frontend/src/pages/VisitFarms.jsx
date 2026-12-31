@@ -514,14 +514,21 @@ export default function VisitFarms() {
                           <p className="text-xs font-bold text-slate-700 truncate">{farm.vendorName}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider font-headings">Visit Fee</p>
-                          {isFree ? (
-                            <p className="font-black text-emerald-600 text-sm">FREE ENTRY <span className="text-[10px] text-emerald-600/70 font-bold">(₦0)</span></p>
-                          ) : (
-                            <p className="font-black text-slate-900 text-sm">₦{farm.costPerPerson} <span className="text-[10px] text-slate-400 font-semibold">/ guest</span></p>
-                          )}
+                          <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider font-headings">Access</p>
+                          <p className="font-black text-emerald-600 text-xs">Open for Visits</p>
                         </div>
                       </div>
+                      {(farm.acres || farm.currentCrop) && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-emerald-800 bg-emerald-50/80 border border-emerald-100 rounded-xl px-3 py-2">
+                          {farm.acres && <span>🌾 {farm.acres}</span>}
+                          {farm.currentCrop && (
+                            <span>
+                              🌱 {farm.currentCrop}
+                              {farm.currentCropDate ? ` (Since ${farm.currentCropDate})` : ''}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
                       {/* Action Buttons */}
                       <div className="flex items-center gap-2 pt-1">
@@ -755,24 +762,14 @@ export default function VisitFarms() {
 
                       return (
                         <>
-                          <div className="bg-slate-50 border border-slate-150 p-4 rounded-2xl flex items-center justify-between shadow-inner">
+                          <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-2xl flex items-center justify-between">
                             <div>
-                              <p className="text-[9px] text-slate-455 font-black uppercase tracking-wider font-headings">Entry Ticket</p>
-                              {isFreeTicket ? (
-                                <p className="text-xs text-emerald-600 font-bold mt-0.5">FREE Ticket</p>
-                              ) : (
-                                <p className="text-xs text-slate-500 font-semibold mt-0.5">₦{selectedFarm.costPerPerson} / visitor</p>
-                              )}
+                              <p className="text-[9px] text-emerald-700 font-black uppercase tracking-wider font-headings">Farm Access</p>
+                              <p className="text-xs text-emerald-800 font-bold mt-0.5">Community Farm Visit</p>
                             </div>
                             <div className="text-right">
-                              <p className="text-[9px] text-slate-455 font-black uppercase tracking-wider font-headings">Estimated Total</p>
-                              {estimatedCostVal === 0 ? (
-                                <p className="text-base font-black text-emerald-600 font-sans mt-0.5">FREE (₦0)</p>
-                              ) : (
-                                <p className="text-base font-black text-slate-850 font-sans mt-0.5">
-                                  ₦{estimatedCostVal}
-                                </p>
-                              )}
+                              <p className="text-[9px] text-emerald-700 font-black uppercase tracking-wider font-headings">Service</p>
+                              <p className="text-sm font-black text-emerald-700 mt-0.5">Open Booking</p>
                             </div>
                           </div>
 

@@ -221,7 +221,7 @@ export default function VendorFarmsTab({
                                                 {farmFormStep === 1 && '📍 Step 1: Basic Info'}
                                                 {farmFormStep === 2 && '🌾 Step 2: Produce & Fruits'}
                                                 {farmFormStep === 3 && '🐄 Step 3: Animals'}
-                                                {farmFormStep === 4 && '🎈 Step 4: Kids Zone 🎈'}
+                                                {farmFormStep === 4 && '🚜 Step 4: Agri Equipment'}
                                                 {farmFormStep === 5 && '🛖 Step 5: Stays'}
                                                 {farmFormStep === 6 && '🧺 Step 6: Products'}
                                                 {farmFormStep === 7 && '📋 Step 7: Review'}
@@ -241,7 +241,7 @@ export default function VendorFarmsTab({
                                                 { step: 1, label: '1. Basic Info' },
                                                 { step: 2, label: '2. Produce & Fruits' },
                                                 { step: 3, label: '3. Animals' },
-                                                { step: 4, label: '4. Kids Zone 🎈' },
+                                                { step: 4, label: '4. Equipment' },
                                                 { step: 5, label: '5. Stays' },
                                                 { step: 6, label: '6. Products' },
                                                 { step: 7, label: '7. Review' }
@@ -249,16 +249,10 @@ export default function VendorFarmsTab({
                                                 <button
                                                     type="button"
                                                     key={s.step}
-                                                    onClick={() => {
-                                                        if (s.step < farmFormStep || (newFarmForm.farmName && newFarmForm.location && newFarmForm.description)) {
-                                                            setFarmFormStep(s.step);
-                                                        }
-                                                    }}
-                                                    className={`py-1.5 px-0.5 rounded-xl text-[10px] font-extrabold transition-all cursor-pointer truncate ${farmFormStep === s.step
+                                                    onClick={() => setFarmFormStep(s.step)}
+                                                    className={`py-2 px-1 rounded-xl text-[10px] font-extrabold transition-all cursor-pointer truncate ${farmFormStep === s.step
                                                         ? 'bg-emerald-600 text-white shadow-xs'
-                                                        : s.step < farmFormStep
-                                                            ? 'bg-emerald-100 text-emerald-800'
-                                                            : 'bg-white text-slate-400 border border-slate-200'
+                                                        : 'bg-white text-slate-600 border border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300'
                                                         }`}
                                                 >
                                                     {s.label}
@@ -405,7 +399,41 @@ export default function VendorFarmsTab({
                                                     </div>
                                                 </div>
 
-                                                {/* Description */}
+                                                    {/* Description */}
+                                                <div className="text-left">
+                                                    <label className={labelCls}>Farm Size (Acres)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={newFarmForm.acres || ''}
+                                                        onChange={(e) => setNewFarmForm({ ...newFarmForm, acres: e.target.value })}
+                                                        className={inputCls.replace('pl-10', 'px-4')}
+                                                        placeholder="E.g. 5 Acres or 12.5"
+                                                    />
+                                                </div>
+
+                                                {/* Current Crop & Kept Date */}
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                    <div className="text-left">
+                                                        <label className={labelCls}>Current Crop in Farm</label>
+                                                        <input
+                                                            type="text"
+                                                            value={newFarmForm.currentCrop || ''}
+                                                            onChange={(e) => setNewFarmForm({ ...newFarmForm, currentCrop: e.target.value })}
+                                                            className={inputCls.replace('pl-10', 'px-4')}
+                                                            placeholder="E.g. Organic Tomatoes, Maize"
+                                                        />
+                                                    </div>
+                                                    <div className="text-left">
+                                                        <label className={labelCls}>Crop Kept / Planted Date</label>
+                                                        <input
+                                                            type="date"
+                                                            value={newFarmForm.currentCropDate || ''}
+                                                            onChange={(e) => setNewFarmForm({ ...newFarmForm, currentCropDate: e.target.value })}
+                                                            className={inputCls.replace('pl-10', 'px-4')}
+                                                        />
+                                                    </div>
+                                                </div>
+
                                                 <div className="text-left">
                                                     <label className={labelCls}>Description <span className="text-emerald-600 font-bold">*</span></label>
                                                     <textarea
@@ -1044,164 +1072,78 @@ export default function VendorFarmsTab({
                                         </div>
                                     )}
 
-                                    {/* STEP 4: Kids Section Entertainments & Play Area */}
+                                    {/* STEP 4: Agricultural Equipment */}
                                     {farmFormStep === 4 && (
                                         <div className="space-y-6 animate-fade-in text-left max-w-3xl mx-auto py-2">
-                                            <div className="bg-rose-50/70 p-4 rounded-2xl border border-rose-100 flex items-start gap-3">
-                                                <div className="text-2xl">🎈</div>
+                                            <div className="bg-emerald-50/80 p-4 rounded-2xl border border-emerald-200 flex items-start gap-3">
+                                                <div className="text-2xl">🚜</div>
                                                 <div>
-                                                    <h4 className="font-bold text-rose-900 text-sm font-headings">Step 4: Kids Zone 🎈</h4>
-                                                    <p className="text-xs text-rose-700 font-medium font-body mt-0.5">Select suggested kid-friendly entertainment chips below or type custom activities and press <span className="font-extrabold text-rose-900">Enter</span> to add. Upload play area photos below. Click <span className="font-extrabold">Skip Step</span> if none.</p>
+                                                    <h4 className="font-bold text-emerald-900 text-sm font-headings">Step 4: Agricultural Equipment</h4>
+                                                    <p className="text-xs text-emerald-700 font-medium font-body mt-0.5">List the farming equipment available on your farm and let visitors know if they can use it to work on the farm. Click <span className="font-extrabold">Skip Step</span> if none.</p>
                                                 </div>
                                             </div>
 
-                                            {/* Field: Kids Entertainments */}
-                                            <div className="space-y-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                                                <label className={labelCls}>🎈 Kids Section Entertainments & Play Area</label>
+                                            <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                                                <div>
+                                                    <label className={labelCls}>Will You Provide Equipment to Customers for Farm Work?</label>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setNewFarmForm(prev => ({ ...prev, providesEquipment: true }))}
+                                                            className={`p-3 rounded-2xl border-2 text-left text-xs font-extrabold transition-all cursor-pointer ${newFarmForm.providesEquipment ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'}`}
+                                                        >
+                                                            ✅ Yes, Equipment Available for Visitors
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setNewFarmForm(prev => ({ ...prev, providesEquipment: false }))}
+                                                            className={`p-3 rounded-2xl border-2 text-left text-xs font-extrabold transition-all cursor-pointer ${!newFarmForm.providesEquipment ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'}`}
+                                                        >
+                                                            No, Display / Owner Use Only
+                                                        </button>
+                                                    </div>
+                                                </div>
 
-                                                {/* Selected Kids Activity Chips */}
-                                                {(() => {
-                                                    const selectedKids = newFarmForm.kidsActivities ? newFarmForm.kidsActivities.split(',').map(k => k.trim()).filter(Boolean) : [];
-                                                    return (
-                                                        <>
-                                                            {selectedKids.length > 0 && (
-                                                                <div className="flex flex-wrap gap-2 p-2.5 bg-rose-50/60 rounded-xl border border-rose-200">
-                                                                    {selectedKids.map((act, idx) => (
-                                                                        <span key={idx} className="bg-rose-600 text-white border border-rose-700 px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-xs">
-                                                                            🎈 {act}
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() => handleRemoveKidsChip(act)}
-                                                                                className="text-white hover:text-amber-200 font-black ml-0.5 text-xs cursor-pointer"
-                                                                                title="Remove chip"
-                                                                            >
-                                                                                ×
-                                                                            </button>
-                                                                        </span>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-
-                                                            {/* Input Box */}
-                                                            <div className="flex items-center gap-2">
-                                                                <input
-                                                                    type="text"
-                                                                    value={kidsInputText}
-                                                                    onChange={(e) => setKidsInputText(e.target.value)}
-                                                                    onKeyDown={(e) => {
-                                                                        if (e.key === 'Enter' || e.key === ',') {
-                                                                            e.preventDefault();
-                                                                            handleAddKidsChip(kidsInputText);
-                                                                        }
-                                                                    }}
-                                                                    className={inputCls.replace('pl-10', 'px-4')}
-                                                                    placeholder="Type activity name and press Enter (e.g. Swings, Petting Corner)..."
-                                                                />
+                                                <div>
+                                                    <label className={labelCls}>Agricultural Equipment List (comma-separated)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={newFarmForm.equipment || ''}
+                                                        onChange={(e) => setNewFarmForm(prev => ({ ...prev, equipment: e.target.value }))}
+                                                        className={inputCls.replace('pl-10', 'px-4')}
+                                                        placeholder="E.g. Tractor, Hand Plow, Watering Cans, Hoe, Seed Drill, Harvesting Sickle"
+                                                    />
+                                                    <div className="flex flex-wrap gap-1.5 mt-2">
+                                                        {['Tractor', 'Hand Plow', 'Watering Cans', 'Garden Hoe', 'Seed Drill', 'Wheelbarrow', 'Sprayer', 'Harvesting Basket'].map((chip) => {
+                                                            const list = (newFarmForm.equipment || '').split(',').map(x => x.trim()).filter(Boolean);
+                                                            const active = list.some(x => x.toLowerCase() === chip.toLowerCase());
+                                                            return (
                                                                 <button
+                                                                    key={chip}
                                                                     type="button"
-                                                                    onClick={() => handleAddKidsChip(kidsInputText)}
-                                                                    disabled={!kidsInputText.trim()}
-                                                                    className="bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl font-bold text-xs shrink-0 cursor-pointer transition-all active:scale-95"
+                                                                    onClick={() => {
+                                                                        const next = active ? list.filter(x => x.toLowerCase() !== chip.toLowerCase()) : [...list, chip];
+                                                                        setNewFarmForm(prev => ({ ...prev, equipment: next.join(', ') }));
+                                                                    }}
+                                                                    className={`px-3 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400'}`}
                                                                 >
-                                                                    + Add
+                                                                    {chip} {active ? '✓' : '+'}
                                                                 </button>
-                                                            </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
 
-                                                            {/* Suggested Kids Activity Chips */}
-                                                            <div className="space-y-2 pt-1">
-                                                                <div className="flex items-center justify-between">
-                                                                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider font-headings">
-                                                                        Suggested Kids Section Entertainments (Click to Select):
-                                                                    </span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setShowMoreKids(!showMoreKids)}
-                                                                        className="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
-                                                                    >
-                                                                        {showMoreKids ? 'Show Less' : `+ Others (${EXTRA_KIDS_ACTIVITIES.length} more)`}
-                                                                    </button>
-                                                                </div>
-
-                                                                <div className="flex flex-wrap gap-2">
-                                                                    {(showMoreKids ? [...INITIAL_KIDS_ACTIVITIES, ...EXTRA_KIDS_ACTIVITIES] : INITIAL_KIDS_ACTIVITIES).map((chip, idx) => {
-                                                                        const isSelected = selectedKids.some(k => k.toLowerCase() === chip.toLowerCase());
-                                                                        return (
-                                                                            <button
-                                                                                key={idx}
-                                                                                type="button"
-                                                                                onClick={() => {
-                                                                                    if (isSelected) handleRemoveKidsChip(chip);
-                                                                                    else handleAddKidsChip(chip);
-                                                                                }}
-                                                                                className={`px-3 py-1.5 rounded-full text-xs font-extrabold transition-all border cursor-pointer active:scale-95 flex items-center gap-1.5 ${isSelected
-                                                                                    ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                                                                                    : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50/50'
-                                                                                    }`}
-                                                                            >
-                                                                                <span>{chip}</span>
-                                                                                {isSelected ? <span>✓</span> : <span className="text-slate-400 text-[10px]">+</span>}
-                                                                            </button>
-                                                                        );
-                                                                    })}
-                                                                </div>
-                                                            </div>
-
-                                                            {/* Step 4 Photo Upload Section */}
-                                                            <div className="pt-4 border-t border-slate-100 space-y-3">
-                                                                <div className="flex items-center justify-between">
-                                                                    <div>
-                                                                        <label className={labelCls}>📸 Kids Play Zone & Entertainment Photos ({farmGalleryList.filter(g => g.caption?.toLowerCase().includes('kid') || g.caption?.toLowerCase().includes('play') || g.caption?.toLowerCase().includes('child') || g.caption?.toLowerCase().includes('swing') || g.caption?.toLowerCase().includes('toy') || g.caption?.toLowerCase().includes('petting')).length})</label>
-                                                                        <p className="text-[11px] text-slate-400 font-medium">Upload photos of play areas, swings, petting corners, and activities for kids.</p>
-                                                                    </div>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => {
-                                                                            setNewGalleryForm({ url: '', caption: 'Kids Section & Play Zone' });
-                                                                            setShowAddGalleryModal(true);
-                                                                        }}
-                                                                        className="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold font-headings flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer active:scale-95"
-                                                                    >
-                                                                        <Plus size={13} /> Add Kids Photo
-                                                                    </button>
-                                                                </div>
-
-                                                                {/* Step 4 Photos Grid */}
-                                                                {(() => {
-                                                                    const step4Photos = farmGalleryList.filter(g => g.caption?.toLowerCase().includes('kid') || g.caption?.toLowerCase().includes('play') || g.caption?.toLowerCase().includes('child') || g.caption?.toLowerCase().includes('swing') || g.caption?.toLowerCase().includes('toy') || g.caption?.toLowerCase().includes('petting'));
-                                                                    return step4Photos.length > 0 ? (
-                                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                                                                            {step4Photos.map((item, idx) => {
-                                                                                const realIdx = farmGalleryList.findIndex(g => g.id === item.id);
-                                                                                return (
-                                                                                    <div key={item.id || idx} className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden shadow-2xs relative group">
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            onClick={() => handleRemoveGalleryPhoto(realIdx >= 0 ? realIdx : idx)}
-                                                                                            className="absolute top-1.5 right-1.5 bg-rose-600/90 hover:bg-rose-700 text-white p-1 rounded-lg z-20 transition-transform active:scale-95 cursor-pointer"
-                                                                                            title="Remove photo"
-                                                                                        >
-                                                                                            <Trash2 size={12} />
-                                                                                        </button>
-                                                                                        <div className="h-20 overflow-hidden relative">
-                                                                                            <img src={item.url} alt={item.caption} className="w-full h-full object-cover group-hover:scale-105 transition-transform" onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1596464716127-f2a82984de30?w=600&q=80'; }} />
-                                                                                        </div>
-                                                                                        <div className="p-1.5 text-center bg-white">
-                                                                                            <p className="text-[10px] font-bold text-slate-700 truncate">{item.caption || 'Kids Section Photo'}</p>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                );
-                                                                            })}
-                                                                        </div>
-                                                                    ) : (
-                                                                        <div className="py-3 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3">
-                                                                            <p className="text-xs text-slate-400 font-medium">No kids section photos added yet. Click <span className="font-bold text-rose-600">+ Add Kids Photo</span> to showcase your play area.</p>
-                                                                        </div>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                        </>
-                                                    );
-                                                })()}
+                                                <div>
+                                                    <label className={labelCls}>Equipment Usage Details & Guidance (Optional)</label>
+                                                    <textarea
+                                                        rows="3"
+                                                        value={newFarmForm.equipmentNotes || ''}
+                                                        onChange={(e) => setNewFarmForm(prev => ({ ...prev, equipmentNotes: e.target.value }))}
+                                                        className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/25 outline-none text-xs transition-all duration-200 bg-white resize-none font-body"
+                                                        placeholder="E.g. Guided tractor sessions in mornings, free gloves and tools provided for harvesting..."
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     )}
@@ -1535,8 +1477,11 @@ export default function VendorFarmsTab({
 
                                                     {/* Step 4 Preview (Kids Section) */}
                                                     <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-1.5">
-                                                        <span className="text-[10px] font-black text-rose-400 uppercase tracking-wider">🎈 Step 4: Kids Zone 🎈</span>
-                                                        <p className="text-slate-300 line-clamp-2">{newFarmForm.kidsActivities || 'None added'}</p>
+                                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">🚜 Step 4: Agri Equipment</span>
+                                                        <p className="text-slate-300 line-clamp-2">
+                                                            {newFarmForm.equipment || 'None added'}
+                                                            {newFarmForm.providesEquipment ? ' (Available for visitors)' : ''}
+                                                        </p>
                                                         <p className="text-rose-300 font-bold text-[11px]">📸 Kids Play Photos: {farmGalleryList.filter(g => g.caption?.toLowerCase().includes('kid') || g.caption?.toLowerCase().includes('play') || g.caption?.toLowerCase().includes('child') || g.caption?.toLowerCase().includes('swing') || g.caption?.toLowerCase().includes('toy') || g.caption?.toLowerCase().includes('petting')).length} Added</p>
                                                     </div>
 
@@ -1601,7 +1546,7 @@ export default function VendorFarmsTab({
                                                     onClick={() => {
                                                         if (farmFormStep === 2) setNewFarmForm(prev => ({ ...prev, crops: '', fruits: '' }));
                                                         if (farmFormStep === 3) setNewFarmForm(prev => ({ ...prev, livestock: '' }));
-                                                        if (farmFormStep === 4) setNewFarmForm(prev => ({ ...prev, kidsActivities: '' }));
+                                                        if (farmFormStep === 4) setNewFarmForm(prev => ({ ...prev, equipment: '', providesEquipment: false, equipmentNotes: '' }));
                                                         if (farmFormStep === 5) setNewFarmForm(prev => ({ ...prev, accommodations: '' }));
                                                         if (farmFormStep === 6) {
                                                             setFarmProductList([]);
@@ -1621,12 +1566,6 @@ export default function VendorFarmsTab({
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         e.stopPropagation();
-                                                        if (farmFormStep === 1) {
-                                                            if (!newFarmForm.farmName.trim() || !newFarmForm.location.trim() || !newFarmForm.description.trim()) {
-                                                                alert('Please fill in Farm Name, Location Address, and Description to proceed.');
-                                                                return;
-                                                            }
-                                                        }
                                                         setFarmFormStep(prev => prev + 1);
                                                     }}
                                                     className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-md active:scale-95 text-xs flex items-center gap-1 cursor-pointer font-headings"

@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "code": "en",
+    "bcp47": "en-NG",
+    "label": "English",
+    "region": "Global / Nigeria",
+    "dir": "ltr"
+  },
+  "nav": {
+    "home": "Home",
+    "farmsStay": "Farms Stay",
+    "visitFarms": "Visit Farms",
+    "profile": "Profile",
+    "adminPanel": "Admin Panel",
+    "signIn": "Sign In",
+    "signOut": "Logout",
+    "language": "Language"
+  },
+  "roles": {
+    "customer": "Customer",
+    "vendor": "Farm Owner",
+    "delivery_person": "Delivery Boy",
+    "admin": "Admin"
+  },
+  "home": {
+    "heroEyebrow": "Direct from local farms",
+    "heroExploreFarms": "Explore Farms",
+    "heroBecomeOwner": "Become a Farm Owner",
+    "visitFarmsBadge": "Visit Local Farms",
+    "visitFarmsTitle": "Featured Farms & Agritourism",
+    "visitFarmsSubtitle": "Meet the growers behind your food. Explore open farms for day tours, fresh harvests, and family visits.",
+    "exploreAllFarms": "Explore All Farms",
+    "farmProduceBadge": "From Local Farms",
+    "farmProduceTitle": "Best Selling Farm Produce",
+    "farmProduceSubtitle": "Directly shared by local farm owners. Click any item to visit that farm's individual page.",
+    "exploreFarmsBtn": "Explore Farms",
+    "emptyFarmProductsTitle": "No farm produce published yet",
+    "emptyFarmProductsDesc": "When farm owners add products to their farms, they will appear here and link directly to their farm page.",
+    "viewFarmBtn": "View Farm",
+    "hubsBadge": "Community Hubs",
+    "hubsTitle": "Local Hubs & Farm Centers",
+    "hubsSubtitle": "Verified local hubs created directly by farm owners to connect communities with fresh harvests.",
+    "emptyHubsTitle": "No hubs published yet",
+    "emptyHubsDesc": "Once farm owners set up their hubs in the dashboard, they will appear here.",
+    "visitHubBtn": "View Hub"
+  }
+}

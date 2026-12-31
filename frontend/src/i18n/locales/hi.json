@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "code": "hi",
+    "bcp47": "hi-IN",
+    "label": "हिन्दी",
+    "region": "भारत",
+    "dir": "ltr"
+  },
+  "nav": {
+    "home": "होम",
+    "farmsStay": "फार्म स्टे",
+    "visitFarms": "फार्म विज़िट",
+    "profile": "प्रोफ़ाइल",
+    "adminPanel": "एडमिन पैनल",
+    "signIn": "साइन इन",
+    "signOut": "लॉगआउट",
+    "language": "भाषा"
+  },
+  "roles": {
+    "customer": "ग्राहक",
+    "vendor": "फार्म मालिक",
+    "delivery_person": "डिलीवरी पार्टनर",
+    "admin": "एडमिन"
+  },
+  "home": {
+    "heroEyebrow": "सीधे स्थानीय खेतों से",
+    "heroExploreFarms": "फार्म देखें",
+    "heroBecomeOwner": "फार्म मालिक बनें",
+    "visitFarmsBadge": "स्थानीय फार्म देखें",
+    "visitFarmsTitle": "प्रमुख फार्म और एग्रीटूरिज़्म",
+    "visitFarmsSubtitle": "अपने भोजन के पीछे के किसानों से मिलें। ताज़ी फसलों और परिवारिक यात्राओं के लिए खुले खेत देखें।",
+    "exploreAllFarms": "सभी फार्म देखें",
+    "farmProduceBadge": "स्थानीय फार्म से",
+    "farmProduceTitle": "लोकप्रिय फार्म उत्पाद",
+    "farmProduceSubtitle": "सीधे फार्म मालिकों द्वारा साझा किए गए उत्पाद। किसी भी आइटम पर क्लिक करके उस फार्म के पेज पर जाएँ।",
+    "exploreFarmsBtn": "फार्म देखें",
+    "emptyFarmProductsTitle": "अभी कोई फार्म उत्पाद उपलब्ध नहीं है",
+    "emptyFarmProductsDesc": "जब फार्म मालिक अपने फार्म में उत्पाद जोड़ेंगे, तो वे यहाँ दिखेंगे।",
+    "viewFarmBtn": "फार्म देखें",
+    "hubsBadge": "सामुदायिक हब",
+    "hubsTitle": "स्थानीय हब और फार्म केंद्र",
+    "hubsSubtitle": "फार्म मालिकों द्वारा बनाए गए स्थानीय हब जो समुदाय को ताज़ी फसलों से जोड़ते हैं।",
+    "emptyHubsTitle": "अभी कोई हब उपलब्ध नहीं है",
+    "emptyHubsDesc": "जब फार्म मालिक अपने हब सेट करेंगे, तो वे यहाँ दिखाई देंगे।",
+    "visitHubBtn": "हब देखें"
+  }
+}

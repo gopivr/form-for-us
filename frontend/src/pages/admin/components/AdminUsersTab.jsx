@@ -34,7 +34,7 @@ function getPageNumbers(currentPage, totalPages) {
 
 const ROLE_OPTIONS = [
   { value: 'customer', label: 'Customer', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { value: 'vendor', label: 'Vendor', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { value: 'vendor', label: 'Farm Owner', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   { value: 'delivery_person', label: 'Delivery Partner', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
   { value: 'admin', label: 'Admin', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
 ];

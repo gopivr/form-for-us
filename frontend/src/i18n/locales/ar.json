@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "code": "ar",
+    "bcp47": "ar",
+    "label": "العربية",
+    "region": "العالم العربي",
+    "dir": "rtl"
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "farmsStay": "الإقامة في المزارع",
+    "visitFarms": "زيارة المزارع",
+    "profile": "الملف الشخصي",
+    "adminPanel": "لوحة الإدارة",
+    "signIn": "تسجيل الدخول",
+    "signOut": "تسجيل الخروج",
+    "language": "اللغة"
+  },
+  "roles": {
+    "customer": "عميل",
+    "vendor": "مالك مزرعة",
+    "delivery_person": "مندوب توصيل",
+    "admin": "مسؤول"
+  },
+  "home": {
+    "heroEyebrow": "مباشرة من المزارع المحلية",
+    "heroExploreFarms": "استكشف المزارع",
+    "heroBecomeOwner": "كن مالك مزرعة",
+    "visitFarmsBadge": "زيارة المزارع المحلية",
+    "visitFarmsTitle": "مزارع مميزة وسياحة زراعية",
+    "visitFarmsSubtitle": "تعرّف على المزارعين خلف طعامك. استكشف المزارع المفتوحة للجولات اليومية والحصاد الطازج.",
+    "exploreAllFarms": "عرض جميع المزارع",
+    "farmProduceBadge": "من المزارع المحلية",
+    "farmProduceTitle": "أفضل منتجات المزارع",
+    "farmProduceSubtitle": "مقدمة مباشرة من أصحاب المزارع. اضغط على أي منتج للانتقال إلى صفحة المزرعة.",
+    "exploreFarmsBtn": "استكشف المزارع",
+    "emptyFarmProductsTitle": "لا توجد منتجات منشورة بعد",
+    "emptyFarmProductsDesc": "عندما يضيف أصحاب المزارع منتجاتهم، ستظهر هنا مباشرة.",
+    "viewFarmBtn": "عرض المزرعة",
+    "hubsBadge": "مراكز مجتمعية",
+    "hubsTitle": "المراكز المحلية ومحطات المزارع",
+    "hubsSubtitle": "مراكز محلية أنشأها أصحاب المزارع لربط المجتمع بالمحاصيل الطازجة.",
+    "emptyHubsTitle": "لا توجد مراكز منشورة بعد",
+    "emptyHubsDesc": "عندما يُنشئ أصحاب المزارع مراكزهم، ستظهر هنا.",
+    "visitHubBtn": "عرض المركز"
+  }
+}

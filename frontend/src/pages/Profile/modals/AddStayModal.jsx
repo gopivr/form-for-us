@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, Plus } from 'lucide-react';
 import ImageUploadField from '../../../components/common/ImageUploadField';
 
 const INITIAL_ACCOMMODATIONS = [
@@ -33,6 +33,42 @@ export default function AddStayModal({
 }) {
     const [manualTitleInput, setManualTitleInput] = useState('');
     const [showMoreAccommodations, setShowMoreAccommodations] = useState(false);
+    const [activeMealTab, setActiveMealTab] = useState('breakfast');
+    const [mealItemInput, setMealItemInput] = useState('');
+
+    const MEAL_TABS = [
+        { id: 'breakfast', label: 'Breakfast', icon: '🌅', defaultFrom: '07:30', defaultTo: '09:30' },
+        { id: 'lunch', label: 'Lunch', icon: '☀️', defaultFrom: '12:30', defaultTo: '14:30' },
+        { id: 'snacks', label: 'Snacks', icon: '🍵', defaultFrom: '16:30', defaultTo: '18:00' },
+        { id: 'dinner', label: 'Dinner', icon: '🌙', defaultFrom: '19:30', defaultTo: '21:30' }
+    ];
+
+    const foodSchedule = newStayForm.localFoodSchedule || {};
+    const activeMealData = foodSchedule[activeMealTab] || { from: '', to: '', items: [] };
+
+    const updateMealSlot = (mealId, patch) => {
+        setNewStayForm((prev) => {
+            const current = prev.localFoodSchedule || {};
+            const slot = current[mealId] || { from: '', to: '', items: [] };
+            return {
+                ...prev,
+                localFoodSchedule: {
+                    ...current,
+                    [mealId]: { ...slot, ...patch }
+                }
+            };
+        });
+    };
+
+    const handleAddMealItem = () => {
+        const item = mealItemInput.trim();
+        if (!item) return;
+        const currentItems = Array.isArray(activeMealData.items) ? activeMealData.items : [];
+        if (!currentItems.some((x) => x.toLowerCase() === item.toLowerCase())) {
+            updateMealSlot(activeMealTab, { items: [...currentItems, item] });
+        }
+        setMealItemInput('');
+    };
 
     if (!showAddStayModal) return null;
 
@@ -249,19 +285,254 @@ export default function AddStayModal({
                     </div>
 
                     {/* Stay Photo */}
-                    <div>
-                        <label className={labelCls}>Stay Photo</label>
-                        <ImageUploadField
-                            value={newStayForm.image}
-                            onChange={(val) => setNewStayForm({ ...newStayForm, image: val })}
-                            inputClassName={inputCls.replace('pl-10', 'px-4')}
-                            placeholder="https://images.unsplash.com/photo-..."
-                            accentColor="amber"
-                            id="stay-photo-modal-input"
-                        />
+                    <div className="space-y-3">
+                        <div>
+                            <label className={labelCls}>Stay Cover Photo</label>
+                            <ImageUploadField
+                                value={newStayForm.image}
+                                onChange={(val) => setNewStayForm({ ...newStayForm, image: val })}
+                                inputClassName={inputCls.replace('pl-10', 'px-4')}
+                                placeholder="https://images.unsplash.com/photo-..."
+                                accentColor="amber"
+                                id="stay-photo-modal-input"
+                            />
+                        </div>
+
+                        {/* Multiple Stay Photos Uploader */}
+                        <div className="space-y-2.5 bg-amber-50/50 border border-amber-200/70 rounded-2xl p-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <label className={`${labelCls} mb-0`}>Additional Stay Photos (Multiple Images)</label>
+                                    <p className="text-[11px] text-slate-500 font-body">
+                                        Upload multiple photos of rooms, huts, tents, and amenities.
+                                    </p>
+                                </div>
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer transition-colors shadow-xs shrink-0">
+                                    <Plus size={14} />
+                                    <span>Add Multiple Photos</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            const files = Array.from(e.target.files || []);
+                                            files.forEach((file) => {
+                                                const reader = new FileReader();
+                                                reader.onload = () => {
+                                                    const dataUrl = String(reader.result || '');
+                                                    if (!dataUrl) return;
+                                                    setNewStayForm((prev) => {
+                                                        const existing = Array.isArray(prev.images) ? prev.images : [];
+                                                        return {
+                                                            ...prev,
+                                                            image: prev.image || dataUrl,
+                                                            images: [...existing, dataUrl]
+                                                        };
+                                                    });
+                                                };
+                                                reader.readAsDataURL(file);
+                                            });
+                                            e.target.value = '';
+                                        }}
+                                    />
+                                </label>
+                            </div>
+
+                            {Array.isArray(newStayForm.images) && newStayForm.images.length > 0 && (
+                                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                                    {newStayForm.images.map((imgUrl, idx) => {
+                                        if (!imgUrl) return null;
+                                        const isCover = newStayForm.image === imgUrl;
+                                        return (
+                                            <div
+                                                key={idx}
+                                                className={`relative rounded-xl overflow-hidden border-2 bg-white ${isCover ? 'border-amber-500' : 'border-slate-200'}`}
+                                            >
+                                                <img
+                                                    src={imgUrl}
+                                                    alt={`Stay photo ${idx + 1}`}
+                                                    className="w-full h-20 object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setNewStayForm((prev) => {
+                                                            const next = (prev.images || []).filter((_, i) => i !== idx);
+                                                            return {
+                                                                ...prev,
+                                                                images: next,
+                                                                image: prev.image === imgUrl ? (next[0] || '') : prev.image
+                                                            };
+                                                        })
+                                                    }
+                                                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                                    title="Remove photo"
+                                                >
+                                                    <X size={11} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setNewStayForm((prev) => ({ ...prev, image: imgUrl }))}
+                                                    className={`absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold transition-colors cursor-pointer ${isCover ? 'bg-amber-600 text-white' : 'bg-white/90 text-slate-700 hover:bg-amber-50'}`}
+                                                >
+                                                    {isCover ? 'Cover' : 'Set Cover'}
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
                     </div>
 
-                    {/* 5. Short Description */}
+                    {/* 5. Local Food Provided Option */}
+                    <div className="space-y-3 bg-emerald-50/60 border border-emerald-200/70 rounded-2xl p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <div>
+                                <label className={`${labelCls} mb-0`}>Local Food for Guests?</label>
+                                <p className="text-[11px] text-slate-500 font-body">
+                                    Will you provide local farm-fresh food to staying customers?
+                                </p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setNewStayForm((prev) => ({ ...prev, providesLocalFood: true }))}
+                                className={`py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                                    newStayForm.providesLocalFood
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                        : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                                }`}
+                            >
+                                Yes, Food Provided
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setNewStayForm((prev) => ({ ...prev, providesLocalFood: false, localFoodTimings: '', localFoodTypes: '' }))}
+                                className={`py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                                    !newStayForm.providesLocalFood
+                                        ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
+                                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                }`}
+                            >
+                                No Food Provided
+                            </button>
+                        </div>
+
+                        {newStayForm.providesLocalFood && (
+                            <div className="space-y-3 pt-1">
+                                {/* Meal Time Tabs */}
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-white rounded-2xl border border-emerald-200/80">
+                                    {MEAL_TABS.map((meal) => {
+                                        const slot = foodSchedule[meal.id];
+                                        const hasData = slot && ((Array.isArray(slot.items) && slot.items.length > 0) || slot.from || slot.to);
+                                        const isActive = activeMealTab === meal.id;
+                                        return (
+                                            <button
+                                                key={meal.id}
+                                                type="button"
+                                                onClick={() => { setActiveMealTab(meal.id); setMealItemInput(''); }}
+                                                className={`py-2 px-2 rounded-xl text-[11px] font-extrabold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                                                    isActive
+                                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                                        : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                                                }`}
+                                            >
+                                                <span>{meal.icon}</span>
+                                                <span className="truncate">{meal.label}</span>
+                                                {hasData && !isActive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Active Meal Slot Panel */}
+                                <div className="bg-white rounded-2xl border border-emerald-200/70 p-3.5 space-y-3">
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                                Start Time
+                                            </label>
+                                            <input
+                                                type="time"
+                                                value={activeMealData.from || ''}
+                                                onChange={(e) => updateMealSlot(activeMealTab, { from: e.target.value })}
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-500 bg-slate-50"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
+                                                End Time
+                                            </label>
+                                            <input
+                                                type="time"
+                                                value={activeMealData.to || ''}
+                                                onChange={(e) => updateMealSlot(activeMealTab, { to: e.target.value })}
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:border-emerald-500 bg-slate-50"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Add Food Item for Active Meal */}
+                                    <div className="space-y-2">
+                                        <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                            {MEAL_TABS.find((m) => m.id === activeMealTab)?.label} Food Items
+                                        </label>
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="text"
+                                                value={mealItemInput}
+                                                onChange={(e) => setMealItemInput(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                        e.preventDefault();
+                                                        handleAddMealItem();
+                                                    }
+                                                }}
+                                                placeholder={`Add ${activeMealTab} item (e.g. Organic Eggs, Fresh Milk)...`}
+                                                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-500 bg-slate-50 font-medium"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleAddMealItem}
+                                                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 cursor-pointer"
+                                            >
+                                                + Add
+                                            </button>
+                                        </div>
+
+                                        {Array.isArray(activeMealData.items) && activeMealData.items.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 pt-1">
+                                                {activeMealData.items.map((item, idx) => (
+                                                    <span
+                                                        key={idx}
+                                                        className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-900 border border-emerald-200 px-2.5 py-1 rounded-full text-[11px] font-bold"
+                                                    >
+                                                        <span>{item}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateMealSlot(activeMealTab, {
+                                                                    items: activeMealData.items.filter((_, i) => i !== idx)
+                                                                })
+                                                            }
+                                                            className="text-emerald-700 hover:text-red-600 font-black cursor-pointer leading-none"
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 6. Short Description */}
                     <div>
                         <label className={labelCls}>Description / Amenities <span className="text-slate-400 font-normal text-[11px]">(Optional)</span></label>
                         <textarea

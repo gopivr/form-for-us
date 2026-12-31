@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "code": "yo",
+    "bcp47": "yo-NG",
+    "label": "Yorùbá",
+    "region": "Nàìjíríà",
+    "dir": "ltr"
+  },
+  "nav": {
+    "home": "Ilé",
+    "farmsStay": "Ìgbé ní Oko",
+    "visitFarms": "Ṣàbẹ̀wò sí Oko",
+    "profile": "Profaili",
+    "adminPanel": "Pánẹ́ẹ̀lì Alákòóso",
+    "signIn": "Wọlé",
+    "signOut": "Jáde",
+    "language": "Èdè"
+  },
+  "roles": {
+    "customer": "Oníbàárà",
+    "vendor": "Oní-oko",
+    "delivery_person": "Olùfiranṣẹ́",
+    "admin": "Alákòóso"
+  },
+  "home": {
+    "heroEyebrow": "Tààrà láti oko àdúgbò",
+    "heroExploreFarms": "Ṣàwárí Àwọn Oko",
+    "heroBecomeOwner": "Di Oní-oko",
+    "visitFarmsBadge": "Ṣàbẹ̀wò sí Oko Àdúgbò",
+    "visitFarmsTitle": "Àwọn Oko Àfihàn & Ìrìnàjò Oko",
+    "visitFarmsSubtitle": "Pàdé àwọn àgbẹ̀ tó ń gbìn oúnjẹ rẹ. Ṣàwárí àwọn oko fún ìbẹ̀wò àti ìkórè tuntun.",
+    "exploreAllFarms": "Wo Gbogbo Oko",
+    "farmProduceBadge": "Láti Oko Àdúgbò",
+    "farmProduceTitle": "Àwọn Èso Oko Tó Gbajúmọ̀",
+    "farmProduceSubtitle": "Àwọn oní-oko ló fi síbẹ̀. Tẹ eyikeyi láti lọ sí ojú-ewé oko náà.",
+    "exploreFarmsBtn": "Ṣàwárí Àwọn Oko",
+    "emptyFarmProductsTitle": "Kò sí èso oko tí a fi síbẹ̀ síbẹ̀",
+    "emptyFarmProductsDesc": "Nígbà tí àwọn oní-oko bá fi èso kún oko wọn, yóò hàn níbí.",
+    "viewFarmBtn": "Wo Oko",
+    "hubsBadge": "Àwọn Ibùdó Àwùjọ",
+    "hubsTitle": "Àwọn Hub Àdúgbò & Ibùdó Oko",
+    "hubsSubtitle": "Àwọn hub tí àwọn oní-oko ṣẹ̀dá láti so àwùjọ pọ̀ mọ́ ìkórè tuntun.",
+    "emptyHubsTitle": "Kò sí hub tí a fi síbẹ̀ síbẹ̀",
+    "emptyHubsDesc": "Nígbà tí àwọn oní-oko bá ṣètò hub wọn, yóò hàn níbí.",
+    "visitHubBtn": "Wo Hub"
+  }
+}

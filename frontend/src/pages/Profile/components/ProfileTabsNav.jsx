@@ -71,7 +71,7 @@ export default function ProfileTabsNav({
                                 : 'text-slate-600 hover:bg-slate-100'
                         }`}
                     >
-                        <Store size={16} /> My Shops ({shopsListLength})
+                        <Store size={16} /> My Hubs ({shopsListLength})
                     </button>
 
                     <button

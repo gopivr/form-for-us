@@ -29,12 +29,11 @@ export default function Footer() {
           </div>
 
           <div>
-            <h3 className="font-extrabold text-white mb-4 tracking-wider uppercase text-xs font-headings">Shop Category</h3>
+            <h3 className="font-extrabold text-white mb-4 tracking-wider uppercase text-xs font-headings">Explore</h3>
             <ul className="space-y-2.5 text-xs font-semibold text-slate-400 font-body">
-              <li><Link to="/marketplace?category=Vegetables" className="hover:text-emerald-400 transition-colors">Vegetables</Link></li>
-              <li><Link to="/marketplace?category=Fruits" className="hover:text-emerald-400 transition-colors">Fruits</Link></li>
-              <li><Link to="/marketplace?category=Dairy" className="hover:text-emerald-400 transition-colors">Dairy & Milk</Link></li>
-              <li><Link to="/marketplace" className="hover:text-emerald-400 transition-colors">Bulk Orders</Link></li>
+              <li><Link to="/" className="hover:text-emerald-400 transition-colors">Home</Link></li>
+              <li><Link to="/farm-stays" className="hover:text-emerald-400 transition-colors">Farms Stay</Link></li>
+              <li><Link to="/visit-farms" className="hover:text-emerald-400 transition-colors">Visit Local Farms</Link></li>
             </ul>
           </div>
 
@@ -44,7 +43,7 @@ export default function Footer() {
               <li><Link to="/auth" className="hover:text-emerald-400 transition-colors">Become a Seller</Link></li>
               <li><Link to="/profile" className="hover:text-emerald-400 transition-colors">Seller Dashboard</Link></li>
               <li><Link to="/visit-farms" className="hover:text-emerald-400 transition-colors">Visit Local Farms</Link></li>
-              <li><Link to="/marketplace" className="hover:text-emerald-400 transition-colors">Guidelines & Safety</Link></li>
+              <li><Link to="/farm-stays" className="hover:text-emerald-400 transition-colors">Host a Farm Stay</Link></li>
             </ul>
           </div>
 

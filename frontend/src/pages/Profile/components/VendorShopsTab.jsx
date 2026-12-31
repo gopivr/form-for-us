@@ -63,7 +63,7 @@ export default function VendorShopsTab({
                                         <div className="bg-emerald-50 text-emerald-600 border border-emerald-100/50 p-4 rounded-3xl inline-block mb-4">
                                             <Store size={36} />
                                         </div>
-                                        <h2 className="text-2xl font-bold font-headings text-slate-800">Set Up Your Shop</h2>
+                                        <h2 className="text-2xl font-bold font-headings text-slate-800">Set Up Your Hub</h2>
                                         <p className="text-xs text-slate-400 font-medium font-body mt-1">Add your shop name so you can start adding products.</p>
                                     </div>
                                     <form onSubmit={handleShopSetup} className="space-y-4">
@@ -188,7 +188,7 @@ export default function VendorShopsTab({
                                                         }}
                                                         className="flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-bold text-sm transition-colors font-headings"
                                                     >
-                                                        <ArrowLeft size={16} /> Back to My Shops
+                                                        <ArrowLeft size={16} /> Back to My Hubs
                                                     </button>
 
                                                     <div className="bg-white/70 backdrop-blur-md border border-white/60 rounded-3xl overflow-hidden shadow-xl shadow-emerald-950/[0.02]">
@@ -388,14 +388,14 @@ export default function VendorShopsTab({
                                         /* ── Shops List View ── */
                                         <div className="flex-1 w-full text-left">
                                             <div className="flex justify-between items-center mb-6">
-                                                <h2 className="text-2xl font-bold text-slate-800 font-headings">My Shops ({vendorShops.length})</h2>
+                                                <h2 className="text-2xl font-bold text-slate-800 font-headings">My Hubs ({vendorShops.length})</h2>
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowAddShopForm(true)}
                                                     className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-md shadow-emerald-900/10 flex items-center justify-center gap-1.5 active:scale-[0.98] font-headings text-xs uppercase tracking-wider cursor-pointer"
                                                 >
                                                     <Plus size={18} />
-                                                    Add Shop
+                                                    Add Hub
                                                 </button>
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -632,7 +632,7 @@ export default function VendorShopsTab({
                                                                     }}
                                                                     className="w-full mt-3 flex items-center justify-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-900/10 active:scale-[0.98] font-headings"
                                                                 >
-                                                                    <Store size={12} /> View Shop
+                                                                    <Store size={12} /> View Hub
                                                                 </button>
                                                             </>
                                                         )}

@@ -499,7 +499,7 @@ export default function Auth() {
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { id: 'customer', label: 'Customer', icon: ShoppingBag },
-                      { id: 'vendor', label: 'Vendor', icon: Store },
+                      { id: 'vendor', label: 'Farm Owner', icon: Store },
                       { id: 'delivery_person', label: 'Delivery', icon: Bike }
                     ].map((opt) => {
                       const Icon = opt.icon;

@@ -32,12 +32,13 @@ import ProfileTabsNav from './components/ProfileTabsNav';
 import VendorAnalyticsTab from './components/VendorAnalyticsTab';
 import { SUB_CATEGORIES_MAP, CATEGORIES, STANDARD_UNITS, INITIAL_CROPS, EXTRA_CROPS, INITIAL_FRUITS, EXTRA_FRUITS, INITIAL_LIVESTOCK, EXTRA_LIVESTOCK, INITIAL_KIDS_ACTIVITIES, EXTRA_KIDS_ACTIVITIES, INITIAL_ACCOMMODATIONS, EXTRA_ACCOMMODATIONS, formatUpdatedTime, geocodeAddress } from './constants/profileConstants';
 import { useImageModal } from '../../context/ImageModalContext';
+import FarmLoader from '../../ref/FarmLoader';
 import { getPreciseCurrentPosition, reverseGeocodePrecise, forwardGeocodeAddress, normalizeCoords, calculateDistanceKm } from '../../services/locationService';
 
 
 
 
-export default function Profile() {
+export default function Profile({ embedded = false, controlledTab = null, onControlledTabChange = null } = {}) {
     const { user, userProfile, loading, updateProfile, logout } = useAuth();
     const { products: allProducts, addProduct, updateProduct, updateProductStock, refreshProducts, deleteProduct, categories: dynamicCategories } = useProducts();
     const { openImageModal } = useImageModal();
@@ -46,23 +47,36 @@ export default function Profile() {
 
     // ─── Vendor Custom Dashboard State Sync with URL ──────────────────────────────
     const [searchParams, setSearchParams] = useSearchParams();
-    const tabFromUrl = searchParams.get('tab') || 'details';
-    const [activeTab, setActiveTab] = useState(tabFromUrl); // 'details', 'addresses', 'orders', 'setup', 'my_products', 'farms', 'analytics'
+    const rawTab = searchParams.get('tab') || 'details';
+    const tabFromUrl = rawTab === 'shops' ? 'setup' : rawTab;
+    const [activeTab, setActiveTab] = useState(controlledTab || tabFromUrl); // 'details', 'addresses', 'orders', 'setup', 'my_products', 'farms', 'analytics'
+
+    // Synchronize activeTab when controlled from the new Marketplace shell
+    useEffect(() => {
+        if (embedded && controlledTab) {
+            setActiveTab(controlledTab === 'shops' ? 'setup' : controlledTab);
+        }
+    }, [embedded, controlledTab]);
 
     // Synchronize activeTab state whenever URL search params change (browser back/forward button)
     useEffect(() => {
+        if (embedded) return;
         const currentTab = searchParams.get('tab');
         if (currentTab) {
-            setActiveTab(currentTab);
+            setActiveTab(currentTab === 'shops' ? 'setup' : currentTab);
         } else {
             setActiveTab('details');
             setSearchParams({ tab: 'details' }, { replace: true });
         }
-    }, [searchParams, setSearchParams]);
+    }, [embedded, searchParams, setSearchParams]);
 
     const handleTabChange = (newTab) => {
         setActiveTab(newTab);
-        setSearchParams({ tab: newTab });
+        if (embedded) {
+            onControlledTabChange?.(newTab);
+        } else {
+            setSearchParams({ tab: newTab });
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -87,7 +101,7 @@ export default function Profile() {
 
     const [selectedShopFilter, setSelectedShopFilter] = useState(null);
 
-    const isVendor = userProfile?.role === 'vendor';
+    const isVendor = userProfile?.role === 'vendor' || userProfile?.role === 'farm_owner' || userProfile?.role === 'hub_owner';
 
     // Vendor sees ONLY products belonging strictly to their registered shops or user UID / Email
     const vendorProducts = allProducts.filter(p => {
@@ -795,6 +809,11 @@ export default function Profile() {
         const priceStr = priceNum > 0 ? '₦' + priceNum + '/night' : 'Free';
         const stayTitle = newStayForm.name.trim();
 
+        const stayImages = Array.from(new Set([
+            ...(newStayForm.image.trim() ? [newStayForm.image.trim()] : []),
+            ...(Array.isArray(newStayForm.images) ? newStayForm.images.filter(Boolean) : [])
+        ]));
+
         const stayObj = {
             id: editingStayIndex !== null && stayList[editingStayIndex] ? stayList[editingStayIndex].id : 'stay-' + Date.now(),
             title: stayTitle,
@@ -803,7 +822,21 @@ export default function Profile() {
             rawPrice: priceNum,
             desc: newStayForm.description.trim() || 'Comfortable ' + stayTitle.toLowerCase() + ' experience at the farm',
             description: newStayForm.description.trim() || 'Comfortable ' + stayTitle.toLowerCase() + ' experience at the farm',
-            image: newStayForm.image.trim() || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=600&q=80',
+            image: stayImages[0] || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=600&q=80',
+            images: stayImages,
+            providesLocalFood: Boolean(newStayForm.providesLocalFood),
+            localFoodSchedule: newStayForm.providesLocalFood ? (newStayForm.localFoodSchedule || {}) : {},
+            localFoodTimings: newStayForm.providesLocalFood
+                ? Object.entries(newStayForm.localFoodSchedule || {})
+                    .filter(([, s]) => s && (s.from || s.to || (s.items && s.items.length > 0)))
+                    .map(([meal, s]) => `${meal.charAt(0).toUpperCase() + meal.slice(1)}${s.from || s.to ? ` (${s.from || ''}${s.from && s.to ? '–' : ''}${s.to || ''})` : ''}`)
+                    .join(', ')
+                : '',
+            localFoodTypes: newStayForm.providesLocalFood
+                ? Object.values(newStayForm.localFoodSchedule || {})
+                    .flatMap((s) => (Array.isArray(s?.items) ? s.items : []))
+                    .join(', ')
+                : '',
             icon: stayTitle.toLowerCase().includes('tent') ? 'tent' : stayTitle.toLowerCase().includes('hut') ? 'hut' : 'house'
         };
 
@@ -938,6 +971,13 @@ export default function Profile() {
         }).addTo(map);
 
         farmMapRef.current = map;
+        setTimeout(() => {
+            try {
+                map.invalidateSize();
+            } catch {
+                // Ignore if unmounted
+            }
+        }, 150);
 
         const pinHtml = `
       <div class="instamart-marker-container">
@@ -984,7 +1024,7 @@ export default function Profile() {
                 farmMarkerRef.current = null;
             }
         };
-    }, [showAddFarmForm]);
+    }, [showAddFarmForm, farmFormStep]);
 
     const loadVendorFarms = async () => {
         if (!user || userProfile?.role !== 'vendor') return;
@@ -1068,10 +1108,69 @@ export default function Profile() {
     };
 
     const handleEditFarmClick = (farm) => {
-        const slug = farm.farmName
-            ? farm.farmName.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-            : farm.id;
-        navigate(`/farm/${slug}?edit=true`);
+        if (!farm) return;
+        const listToString = (arr) => {
+            if (!arr) return '';
+            if (typeof arr === 'string') return arr;
+            if (!Array.isArray(arr)) return '';
+            return arr
+                .map((item) => {
+                    if (typeof item === 'string') return item;
+                    return item?.title || item?.name || '';
+                })
+                .filter(Boolean)
+                .join(', ');
+        };
+        const rawCost = Number(farm.costPerPerson ?? farm.pricePerPerson ?? 0);
+        const isFree = farm.costType === 'free' || rawCost === 0;
+        const social = farm.socialLinks || {};
+
+        setEditingFarmId(farm.id || farm.farmId);
+        setNewFarmForm((prev) => ({
+            ...prev,
+            farmName: farm.farmName || farm.name || '',
+            location: farm.location || '',
+            description: farm.description || '',
+            costType: isFree ? 'free' : 'payable',
+            costPerPerson: isFree ? '' : String(rawCost),
+            image: typeof farm.image === 'string' ? farm.image : '',
+            visitDays: farm.visitDays || 'Weekends Only',
+            visitTimings: farm.visitTimings || 'Morning 9AM – 6PM',
+            acres: farm.acres ? String(farm.acres) : '',
+            currentCrop: farm.currentCrop || '',
+            currentCropDate: farm.currentCropDate || '',
+            providesEquipment: Boolean(farm.providesEquipment),
+            equipmentNotes: farm.equipmentNotes || '',
+            crops: listToString(farm.crops),
+            fruits: listToString(farm.fruits),
+            livestock: listToString(farm.livestock),
+            kidsActivities: listToString(farm.kidsActivities),
+            accommodations: listToString(farm.accommodations),
+            accommodationPrice: farm.accommodationPrice ? String(farm.accommodationPrice) : '',
+            amenities: listToString(farm.activities || farm.amenities),
+            socialInstagram: social.instagram || '',
+            socialFacebook: social.facebook || '',
+            socialYoutube: social.youtube || '',
+            socialWhatsapp: social.whatsapp || '',
+            socialWebsite: social.website || '',
+        }));
+        if (Array.isArray(farm.farmProducts)) {
+            setFarmProductList(farm.farmProducts);
+        }
+        if (Array.isArray(farm.gallery)) {
+            setFarmGalleryList(
+                farm.gallery
+                    .filter((g) => g)
+                    .map((g, idx) =>
+                        typeof g === 'string'
+                            ? { id: `gal-${idx}`, url: g, caption: '' }
+                            : g
+                    )
+            );
+        }
+        setFarmFormStep(1);
+        setShowAddFarmForm(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handleSaveFarmForm = async (e) => {
@@ -1142,7 +1241,7 @@ export default function Profile() {
                 image: newFarmForm.image.trim() || 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=600&q=80',
                 ownerId: user.uid,
                 vendorId: user.uid,
-                vendorName: userProfile?.displayName || user?.displayName || 'Vendor',
+                vendorName: userProfile?.displayName || user?.displayName || 'Farm Owner',
                 vendorEmail: user?.email || '',
                 crops: parseList(newFarmForm.crops),
                 fruits: parseList(newFarmForm.fruits),
@@ -1158,7 +1257,13 @@ export default function Profile() {
                 accommodationPhotos: farmGalleryList.filter(g => g.caption?.toLowerCase().includes('stay') || g.caption?.toLowerCase().includes('hut') || g.caption?.toLowerCase().includes('tent') || g.caption?.toLowerCase().includes('room')),
                 gallery: farmGalleryList,
                 visitDays: newFarmForm.visitDays || 'Weekends Only',
-                visitTimings: newFarmForm.visitTimings || 'Morning 9AM – 6PM'
+                visitTimings: newFarmForm.visitTimings || 'Morning 9AM – 6PM',
+                acres: String(newFarmForm.acres || '').trim(),
+                currentCrop: String(newFarmForm.currentCrop || '').trim(),
+                currentCropDate: String(newFarmForm.currentCropDate || '').trim(),
+                providesEquipment: Boolean(newFarmForm.providesEquipment),
+                equipment: parseList(newFarmForm.equipment),
+                equipmentNotes: String(newFarmForm.equipmentNotes || '').trim()
             };
 
             await api.saveFarm(farmData);
@@ -1900,43 +2005,47 @@ export default function Profile() {
     }
 
     // Protect route (only redirect once auth loading is finished and user is not logged in)
-    if (!user) return <Navigate to="/auth" replace />;
+    if (!user) return embedded ? (
+        <div className="rounded-3xl border border-[#e1e9e2] bg-white p-6">
+            <FarmLoader label="Loading your dashboard..." compact />
+        </div>
+    ) : <Navigate to="/auth" replace />;
 
     return (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-12">
+        <div className={embedded ? "min-w-0" : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-12"}>
 
-            {/* ── User Profile Header with Photo Upload ────────────────────────── */}
+            {/* ── User Profile Header with Photo Upload (hidden when embedded in new design) ── */}
+            {!embedded && (
             <ProfileHeader
                 userProfile={userProfile}
                 user={user}
-                roleLabel={userProfile?.role || 'customer'}
+                roleLabel={
+                    userProfile?.role === 'vendor' || userProfile?.role === 'farm_owner'
+                        ? 'Farm Owner'
+                        : userProfile?.role === 'hub_owner'
+                            ? 'Produce Hub Owner'
+                            : userProfile?.role === 'delivery_person'
+                                ? 'Delivery Boy'
+                                : userProfile?.role === 'admin'
+                                    ? 'Admin'
+                                    : 'Customer'
+                }
                 handleSignoutClick={() => setShowSignoutConfirm(true)}
             />
+            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-                <div className="lg:col-span-3">
+            <div className={embedded ? "min-w-0" : "grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8"}>
+                <div className={embedded ? "hidden" : "lg:col-span-3"}>
                     <div className="bg-white/70 backdrop-blur-md border border-white/60 p-3.5 sm:p-4 rounded-3xl shadow-xl shadow-emerald-950/[0.02] space-y-2 lg:sticky lg:top-24">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-3 mb-3 font-headings">Dashboard Menu</p>
 
                         {userProfile?.role !== 'delivery_person' && (
                             <>
                                 <button
-                                    onClick={() => handleTabChange('addresses')}
-                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'addresses'
-                                        ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                        : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
-                                        }`}
-                                >
-                                    <MapPin size={18} />
-                                    My Saved Addresses
-                                </button>
-
-                                {/* My Details Tab for Customer / Vendor */}
-                                <button
                                     onClick={() => handleTabChange('details')}
                                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'details'
-                                        ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                        : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                        ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                        : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                         }`}
                                 >
                                     <User size={18} />
@@ -1944,40 +2053,26 @@ export default function Profile() {
                                 </button>
 
                                 {isVendor && (
-                                    <button
-                                        onClick={() => handleTabChange('analytics')}
-                                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'analytics'
-                                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                            : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
-                                            }`}
-                                    >
-                                        <BarChart2 size={18} />
-                                        Analytics & Revenue
-                                    </button>
-                                )}
-
-                                <button
-                                    onClick={() => handleTabChange('orders')}
-                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'orders'
-                                        ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                        : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
-                                        }`}
-                                >
-                                    <ShoppingBag size={18} />
-                                    {isVendor ? 'Customer Orders' : 'My Orders'}
-                                </button>
-
-                                {isVendor && (
                                     <>
+                                        <button
+                                            onClick={() => handleTabChange('farms')}
+                                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'farms'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
+                                                }`}
+                                        >
+                                            <Compass size={18} />
+                                            My Farms
+                                        </button>
                                         <button
                                             onClick={() => handleTabChange('setup')}
                                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'setup' && !showAddForm
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'bg-[#f1faf4] text-[#087c53] hover:bg-[#e7f6ed]'
                                                 }`}
                                         >
                                             <Store size={18} />
-                                            Set Up Your Shop
+                                            Set Up Your Hub
                                         </button>
                                         <button
                                             onClick={() => {
@@ -1985,28 +2080,55 @@ export default function Profile() {
                                                 setShowAddForm(false);
                                             }}
                                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'my_products'
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                                 }`}
                                         >
                                             <Package size={18} />
                                             My Products
                                         </button>
+                                    </>
+                                )}
+
+                                <button
+                                    onClick={() => handleTabChange('orders')}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'orders'
+                                        ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                        : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
+                                        }`}
+                                >
+                                    <ShoppingBag size={18} />
+                                    {isVendor ? 'Customer Orders' : 'My Orders'}
+                                </button>
+
+                                <button
+                                    onClick={() => handleTabChange('addresses')}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'addresses'
+                                        ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                        : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
+                                        }`}
+                                >
+                                    <MapPin size={18} />
+                                    My Saved Addresses
+                                </button>
+
+                                {isVendor && (
+                                    <>
                                         <button
-                                            onClick={() => handleTabChange('farms')}
-                                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'farms'
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                            onClick={() => handleTabChange('analytics')}
+                                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'analytics'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                                 }`}
                                         >
-                                            <Compass size={18} />
-                                            My Farms
+                                            <BarChart2 size={18} />
+                                            Analytics & Revenue
                                         </button>
                                         <button
                                             onClick={() => handleTabChange('earnings')}
                                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'earnings'
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                                 }`}
                                         >
                                             <DollarSign size={18} />
@@ -2015,8 +2137,8 @@ export default function Profile() {
                                         <button
                                             onClick={() => handleTabChange('bank')}
                                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'bank'
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                                 }`}
                                         >
                                             <Landmark size={18} />
@@ -2025,8 +2147,8 @@ export default function Profile() {
                                         <button
                                             onClick={() => handleTabChange('farm_subscription')}
                                             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'farm_subscription'
-                                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/15 animate-pulse-glow'
-                                                : 'text-slate-600 hover:bg-emerald-50/50 hover:text-emerald-700'
+                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
+                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
                                                 }`}
                                         >
                                             <Crown size={18} />
@@ -2113,7 +2235,7 @@ export default function Profile() {
                     </div>
                 </div>
 
-                <div className="lg:col-span-9 min-w-0 space-y-6 sm:space-y-8">
+                <div className={embedded ? "min-w-0 space-y-6 sm:space-y-8" : "lg:col-span-9 min-w-0 space-y-6 sm:space-y-8"}>
                     {/* My Personal Details Tab */}
                     <MyDetailsTab activeTab={activeTab} />
 

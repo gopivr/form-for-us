@@ -1,0 +1,47 @@
+{
+  "_meta": {
+    "code": "fr",
+    "bcp47": "fr-FR",
+    "label": "Français",
+    "region": "Français / Afrique de l'Ouest",
+    "dir": "ltr"
+  },
+  "nav": {
+    "home": "Accueil",
+    "farmsStay": "Séjours à la ferme",
+    "visitFarms": "Visiter les fermes",
+    "profile": "Profil",
+    "adminPanel": "Administration",
+    "signIn": "Connexion",
+    "signOut": "Déconnexion",
+    "language": "Langue"
+  },
+  "roles": {
+    "customer": "Client",
+    "vendor": "Propriétaire de ferme",
+    "delivery_person": "Livreur",
+    "admin": "Administrateur"
+  },
+  "home": {
+    "heroEyebrow": "Directement des fermes locales",
+    "heroExploreFarms": "Explorer les fermes",
+    "heroBecomeOwner": "Devenir propriétaire de ferme",
+    "visitFarmsBadge": "Visiter les fermes locales",
+    "visitFarmsTitle": "Fermes en vedette et agritourisme",
+    "visitFarmsSubtitle": "Rencontrez les producteurs derrière vos aliments. Découvrez des fermes ouvertes pour des visites et des récoltes fraîches.",
+    "exploreAllFarms": "Voir toutes les fermes",
+    "farmProduceBadge": "Des fermes locales",
+    "farmProduceTitle": "Produits phares des fermes",
+    "farmProduceSubtitle": "Partagés directement par les propriétaires de fermes. Cliquez pour visiter la page de la ferme.",
+    "exploreFarmsBtn": "Explorer les fermes",
+    "emptyFarmProductsTitle": "Aucun produit publié pour le moment",
+    "emptyFarmProductsDesc": "Lorsque les propriétaires ajoutent des produits à leurs fermes, ils apparaissent ici.",
+    "viewFarmBtn": "Voir la ferme",
+    "hubsBadge": "Centres communautaires",
+    "hubsTitle": "Hubs locaux et centres agricoles",
+    "hubsSubtitle": "Des hubs locaux créés par les propriétaires de fermes pour rapprocher les communautés des récoltes fraîches.",
+    "emptyHubsTitle": "Aucun hub publié pour le moment",
+    "emptyHubsDesc": "Dès que les propriétaires configurent leurs hubs, ils apparaissent ici.",
+    "visitHubBtn": "Voir le hub"
+  }
+}

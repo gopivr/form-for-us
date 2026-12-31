@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingCart, Store, User, Menu, X, Leaf, LogOut, Bike, ShieldCheck, ArrowLeft, ChevronRight } from 'lucide-react';
+import { ShoppingCart, Store, User, Menu, X, Leaf, LogOut, Bike, ShieldCheck, ArrowLeft, ChevronRight, Globe } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../context/I18nContext';
 import NotificationDrawer from '../common/NotificationDrawer';
 
 export default function Navbar() {
@@ -11,6 +12,7 @@ export default function Navbar() {
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false);
   const { cartItems } = useCart();
   const { user, userProfile, logout } = useAuth();
+  const { locale, setLocale, locales, t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   
@@ -45,10 +47,10 @@ export default function Navbar() {
   };
 
   const getRoleLabel = (role) => {
-    if (role === 'vendor') return 'Vendor';
-    if (role === 'delivery_person') return 'Delivery Boy';
-    if (role === 'admin') return 'Admin';
-    return 'Customer';
+    if (role === 'vendor') return t('roles.vendor', 'Farm Owner');
+    if (role === 'delivery_person') return t('roles.delivery_person', 'Delivery Boy');
+    if (role === 'admin') return t('roles.admin', 'Admin');
+    return t('roles.customer', 'Customer');
   };
 
   return (
@@ -75,16 +77,16 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-1 lg:space-x-2">
-            <Link to="/" aria-current={isActive('/') ? 'page' : undefined} className={getLinkStyle('/')}>Home</Link>
+            <Link to="/" aria-current={isActive('/') ? 'page' : undefined} className={getLinkStyle('/')}>{t('nav.home', 'Home')}</Link>
             {userProfile?.role !== 'vendor' && userProfile?.role !== 'delivery_person' && (
               <>
-                <Link to="/marketplace" aria-current={isActive('/marketplace') ? 'page' : undefined} className={getLinkStyle('/marketplace')}>Marketplace</Link>
-                <Link to="/visit-farms" aria-current={isActive('/visit-farms') ? 'page' : undefined} className={getLinkStyle('/visit-farms')}>Visit Farms</Link>
+                <Link to="/visit-farms" aria-current={isActive('/visit-farms') ? 'page' : undefined} className={getLinkStyle('/visit-farms')}>{t('nav.visitFarms', 'Visit Farms')}</Link>
+                <Link to="/farm-stays" aria-current={isActive('/farm-stays') ? 'page' : undefined} className={getLinkStyle('/farm-stays')}>{t('nav.farmsStay', 'Farms Stay')}</Link>
               </>
             )}
             {userProfile?.role === 'admin' && (
                <Link to="/admin" aria-current={isActive('/admin') ? 'page' : undefined} className={getLinkStyle('/admin')}>
-                 <ShieldCheck size={16} className="text-emerald-600 shrink-0" /> Admin Panel
+                 <ShieldCheck size={16} className="text-emerald-600 shrink-0" /> {t('nav.adminPanel', 'Admin Panel')}
                </Link>
              )}
             
@@ -97,11 +99,24 @@ export default function Navbar() {
                 ) : (
                   <User size={16} />
                 )}
-                Profile
+                {t('nav.profile', 'Profile')}
               </Link>
             )}
 
             <div className="flex items-center space-x-2 lg:space-x-3.5 border-l border-slate-200/80 pl-3 lg:pl-4 ml-1 lg:ml-2">
+              <div className="relative flex items-center gap-1 bg-slate-100/80 border border-slate-200/70 rounded-xl px-2 py-1.5" title={t('nav.language', 'Language')}>
+                <Globe size={14} className="text-emerald-600 shrink-0" />
+                <select
+                  aria-label={t('nav.language', 'Language')}
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer pr-1"
+                >
+                  {locales.map((l) => (
+                    <option key={l.code} value={l.code}>{l.label}</option>
+                  ))}
+                </select>
+              </div>
               <NotificationDrawer />
 
               {userProfile?.role !== 'vendor' && userProfile?.role !== 'admin' && userProfile?.role !== 'delivery_person' && (
@@ -143,7 +158,7 @@ export default function Navbar() {
                 </div>
               ) : (
                 <Link to="/auth" className="bg-brand hover:bg-brand-dark text-white px-5 py-2.5 rounded-full font-bold transition-all shadow-md shadow-brand/15 text-xs tracking-wide whitespace-nowrap">
-                  Sign In
+                  {t('nav.signIn', 'Sign In')}
                 </Link>
               )}
             </div>
@@ -208,13 +223,28 @@ export default function Navbar() {
                 </div>
               </Link>
             )}
-            <Link to="/" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/')}>Home</Link>
+            <Link to="/" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/')}>{t('nav.home', 'Home')}</Link>
             {userProfile?.role !== 'vendor' && userProfile?.role !== 'delivery_person' && (
               <>
-                <Link to="/marketplace" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/marketplace')}>Marketplace</Link>
-                <Link to="/visit-farms" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/visit-farms')}>Visit Farms</Link>
+                <Link to="/visit-farms" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/visit-farms')}>{t('nav.visitFarms', 'Visit Farms')}</Link>
+                <Link to="/farm-stays" onClick={() => setIsMenuOpen(false)} className={getMobileLinkStyle('/farm-stays')}>{t('nav.farmsStay', 'Farms Stay')}</Link>
               </>
             )}
+            <div className="px-4 py-2 flex items-center justify-between border-y border-slate-100 my-1">
+              <span className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                <Globe size={15} className="text-emerald-600" /> {t('nav.language', 'Language')}
+              </span>
+              <select
+                aria-label={t('nav.language', 'Language')}
+                value={locale}
+                onChange={(e) => setLocale(e.target.value)}
+                className="bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none"
+              >
+                {locales.map((l) => (
+                  <option key={l.code} value={l.code}>{l.label}</option>
+                ))}
+              </select>
+            </div>
             {userProfile?.role === 'admin' && (
                <Link to="/admin" onClick={() => setIsMenuOpen(false)} className={`${getMobileLinkStyle('/admin')} flex items-center gap-1.5`}>
                  <ShieldCheck size={16} className="text-emerald-600" /> Admin Panel
