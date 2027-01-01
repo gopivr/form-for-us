@@ -6,7 +6,8 @@ locals {
 resource "aws_ecr_repository" "main" {
   for_each = local.images
 
-  name = "${var.project}/${each.key}"
+  name         = "${var.project}/${each.key}"
+  force_delete = true # images can be built again
 }
 
 resource "aws_ecr_lifecycle_policy" "main" {
@@ -98,4 +99,10 @@ resource "aws_service_discovery_service" "gateway" {
 
   # ECS reports the result of the container health checks.
   health_check_custom_config {}
+
+  # Terraform can misread the empty block as a change and replace the service,
+  # which would cut off the running task.
+  lifecycle {
+    ignore_changes = [health_check_custom_config]
+  }
 }

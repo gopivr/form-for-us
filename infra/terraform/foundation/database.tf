@@ -58,13 +58,10 @@ resource "aws_db_instance" "main" {
 
   backup_retention_period   = var.db_backup_days
   copy_tags_to_snapshot     = true
-  deletion_protection       = true
-  skip_final_snapshot       = false
-  final_snapshot_identifier = "${var.project}-final"
-
-  lifecycle {
-    prevent_destroy = true
-  }
+  deletion_protection       = !var.delete_database
+  apply_immediately         = var.delete_database
+  skip_final_snapshot       = var.db_final_snapshot == ""
+  final_snapshot_identifier = var.db_final_snapshot == "" ? null : var.db_final_snapshot
 }
 
 # AWS starts a stopped database again after 7 days. While the environment is

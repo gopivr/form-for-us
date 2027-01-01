@@ -1,7 +1,8 @@
 name: Foundation
 
 # Creates or updates the shared AWS infrastructure, then deploys the backend and
-# the UI. Also turns everything back on after the Destroy workflow.
+# the UI. Also turns everything back on after the Turn off workflow, and builds it
+# again from nothing after the Destroy everything workflow.
 on:
   workflow_dispatch:
   pull_request:
@@ -26,7 +27,7 @@ jobs:
       - run: terraform fmt -check -recursive infra/terraform
       # Uses mocked AWS responses, so no account or credentials are involved.
       - run: |
-          for stack in foundation backend; do
+          for stack in dns foundation backend; do
             terraform -chdir=infra/terraform/$stack init -backend=false -input=false
             terraform -chdir=infra/terraform/$stack test
           done
@@ -68,12 +69,18 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           role-duration-seconds: 7200
           aws-region: us-east-1
-      - run: ../../scripts/tf-init.sh foundation
 
       - name: Create the Route 53 zone
-        run: terraform apply -auto-approve -lock-timeout=10m -target=aws_route53_zone.main
+        working-directory: infra
+        run: |
+          scripts/tf-init.sh dns
+          terraform -chdir=terraform/dns apply -auto-approve -lock-timeout=10m -target=aws_route53_zone.main
       - name: Check that the domain points to the zone
         run: ../../scripts/check-dns.sh
+      - name: Create the certificate
+        run: ../../scripts/apply-dns.sh
+
+      - run: ../../scripts/tf-init.sh foundation
 
       # The schedule must be off first, or it could stop the database again.
       - name: Stop keeping the database off

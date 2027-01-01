@@ -1,6 +1,6 @@
-name: Destroy
+name: Turn off
 
-# Turns the environment off. Removes the Fargate services and the ECS
+# Turns the environment off and keeps all data. Removes the Fargate services and the ECS
 # cluster, and stops the database. Route 53, the certificate, the network, API
 # Gateway (free while unused), the database contents, the images and the UI files
 # stay.
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Type "destroy" to take the site's services offline
+        description: Type "off" to take the site's services offline
         required: true
 
 permissions:
@@ -34,8 +34,8 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "$CONFIRM" != destroy ]; then
-            echo "::error::Type \"destroy\" to confirm. Nothing was changed."
+          if [ "$CONFIRM" != off ]; then
+            echo "::error::Type \"off\" to confirm. Nothing was changed."
             exit 1
           fi
       - uses: actions/checkout@v7
@@ -50,15 +50,7 @@ jobs:
           aws-region: us-east-1
 
       - name: Remove the Fargate services
-        env:
-          TF_VAR_image_tag: unused
-        run: |
-          infra/scripts/tf-init.sh backend
-          TF_VAR_state_bucket="fresveg-tfstate-$(aws sts get-caller-identity --query Account --output text)"
-          export TF_VAR_state_bucket
-          if [ -n "$(terraform -chdir=infra/terraform/backend state list)" ]; then
-            terraform -chdir=infra/terraform/backend destroy -auto-approve -lock-timeout=10m
-          fi
+        run: infra/scripts/destroy-backend.sh
       - name: Take the API offline and remove the cluster
         env:
           TF_VAR_running: "false"

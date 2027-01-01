@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: db.sh start|stop
+# Usage: db.sh start|stop|status
 # Starts or stops the database and waits until it is done.
 set -euo pipefail
 id="fresveg-db"
@@ -20,7 +20,8 @@ status() {
 case "$1" in
   start) goal=available from=stopped action=start-db-instance ;;
   stop) goal=stopped from=available action=stop-db-instance ;;
-  *) echo "Usage: $0 start|stop" >&2; exit 2 ;;
+  status) status; exit ;;
+  *) echo "Usage: $0 start|stop|status" >&2; exit 2 ;;
 esac
 
 for _ in $(seq 1 120); do

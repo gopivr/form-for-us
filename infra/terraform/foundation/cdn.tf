@@ -1,5 +1,6 @@
 resource "aws_s3_bucket" "ui" {
-  bucket = "${var.project}-ui-${data.aws_caller_identity.current.account_id}"
+  bucket        = "${var.project}-ui-${data.aws_caller_identity.current.account_id}"
+  force_destroy = true # holds only the built UI
 }
 
 resource "aws_s3_bucket_public_access_block" "ui" {
@@ -141,7 +142,7 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.main.certificate_arn
+    acm_certificate_arn      = data.terraform_remote_state.dns.outputs.certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }

@@ -2,7 +2,7 @@
 # Stops the pipeline early, with instructions, while the domain does not point
 # to the Route 53 zone yet. Without this the certificate step would hang.
 set -euo pipefail
-cd "$(dirname "$0")/../terraform/foundation"
+cd "$(dirname "$0")/../terraform/dns"
 domain="${TF_VAR_domain_name:?}"
 expected=$(terraform output -json name_servers | jq -r '.[]' | sort)
 actual=$(dig +short NS "$domain" @1.1.1.1 | sed 's/\.$//' | sort)
