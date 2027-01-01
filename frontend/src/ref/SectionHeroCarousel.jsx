@@ -1,117 +1,227 @@
-import React, { useEffect, useState } from 'react'
-import { BedDouble, Building2, ChevronLeft, ChevronRight, Leaf, ShieldCheck, Snowflake, Sprout, Trees } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { BadgeCheck, BedDouble, Building2, Camera, ChevronLeft, ChevronRight, Leaf, ShieldCheck, Snowflake, Sprout, Trees } from 'lucide-react'
 import Image from './NextImage'
 
-export function SectionHeroCarousel({ slides, ariaLabel, compact = false, icon: BadgeIcon = Sprout, pills = [] }) {
+export function SectionHeroCarousel({
+  slides,
+  ariaLabel,
+  compact = false,
+  icon: BadgeIcon = Sprout,
+  pills = [],
+  actions = [],
+  verifiedLabel = 'Verified farmforus Showcase',
+}) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  const scrollerRef = useRef(null)
+
+  const goTo = (nextIndex) => {
+    if (slides.length <= 0) return
+    const wrapped = ((nextIndex % slides.length) + slides.length) % slides.length
+    setIndex(wrapped)
+    const el = scrollerRef.current
+    if (el && el.clientWidth > 0) {
+      el.scrollTo({ left: wrapped * el.clientWidth, behavior: 'smooth' })
+    }
+  }
 
   useEffect(() => {
     if (paused || slides.length <= 1) return
     const id = setInterval(() => {
-      setIndex((prev) => (prev + 1) % slides.length)
+      setIndex((prevIdx) => {
+        const nextIdx = (prevIdx + 1) % slides.length
+        const el = scrollerRef.current
+        if (el && el.clientWidth > 0) {
+          el.scrollTo({ left: nextIdx * el.clientWidth, behavior: 'smooth' })
+        }
+        return nextIdx
+      })
     }, 5000)
     return () => clearInterval(id)
   }, [paused, slides.length])
 
+  const handleScroll = () => {
+    const el = scrollerRef.current
+    if (!el || !el.clientWidth) return
+    const nextIdx = Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / el.clientWidth)))
+    if (nextIdx !== index) setIndex(nextIdx)
+  }
+
   const slide = slides[index] || slides[0]
-  const prev = () => setIndex((i) => (i - 1 + slides.length) % slides.length)
-  const next = () => setIndex((i) => (i + 1) % slides.length)
+  const prev = () => goTo(index - 1)
+  const next = () => goTo(index + 1)
 
   return (
     <section
       aria-label={ariaLabel}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`relative isolate overflow-hidden rounded-[26px] border border-[#D5E5CE] bg-[#0B3B1E] shadow-[0_12px_36px_#0b3b1e1c] ${
-        compact ? 'mb-6 min-h-[260px] sm:min-h-[300px]' : 'mb-7 min-h-[340px] sm:min-h-[400px]'
-      } flex items-center`}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+      className={`${compact ? 'mb-6' : 'mb-7'} overflow-hidden rounded-[24px] sm:rounded-[28px] border border-line bg-white shadow-[0_8px_30px_#0b3b1e0d]`}
     >
-      <Image
-        key={slide.image}
-        src={slide.image}
-        alt={slide.title}
-        fill
-        unoptimized
-        loading="eager"
-        sizes="(max-width: 1024px) 100vw, 1280px"
-        className={`object-cover ${slide.position || 'object-center'} transition-opacity duration-500`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#062a20]/[0.92] via-[#082b20]/[0.68] to-[#081f17]/15" />
-
-      <div className={`relative z-10 max-w-[660px] px-6 py-8 sm:px-10 ${compact ? 'sm:py-9' : 'sm:py-12'}`}>
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#b3eec3]/45 bg-[#123d2a]/90 px-3 py-1.5 text-[11px] font-extrabold tracking-[.13em] text-[#cef5d8] uppercase">
-          <BadgeIcon size={13} /> {slide.badge}
+      {/* Top clean photo carousel area with manual swipe & horizontal scroll */}
+      <div
+        className={`relative isolate w-full overflow-hidden bg-[#143829] ${
+          compact ? 'h-[160px] sm:h-[210px] lg:h-[250px]' : 'h-[190px] sm:h-[250px] lg:h-[300px]'
+        }`}
+      >
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {slides.map((item, i) => (
+            <div key={`${item.image}-${i}`} className="relative h-full w-full shrink-0 snap-center snap-always">
+              <Image
+                src={item.image}
+                alt={item.title}
+                fill
+                unoptimized
+                loading={i === 0 ? 'eager' : 'lazy'}
+                sizes="(max-width: 1024px) 100vw, 1280px"
+                className={`object-cover ${item.position || 'object-center'}`}
+              />
+            </div>
+          ))}
         </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent" />
+
+        {/* Top-left badges */}
+        <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 sm:top-4 sm:left-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-[11px] font-extrabold tracking-wide text-white uppercase shadow-sm">
+            <BadgeIcon size={13} /> {slide.badge}
+          </span>
+          {verifiedLabel && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-forest shadow-sm">
+              <BadgeCheck size={13} className="text-brand" /> {verifiedLabel}
+            </span>
+          )}
+        </div>
+
+        {/* Left / Right circular arrow controls */}
+        {slides.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={prev}
+              aria-label="Previous slide"
+              className="absolute top-1/2 left-3 z-20 grid size-9 sm:size-10 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-forest shadow-md transition hover:bg-white hover:scale-105"
+            >
+              <ChevronLeft size={19} />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              aria-label="Next slide"
+              className="absolute top-1/2 right-3 z-20 grid size-9 sm:size-10 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-forest shadow-md transition hover:bg-white hover:scale-105"
+            >
+              <ChevronRight size={19} />
+            </button>
+
+            {/* Bottom-center pagination dots */}
+            <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-4">
+              {slides.map((s, i) => (
+                <button
+                  key={`${s.image}-${i}`}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-label={`View slide ${i + 1}: ${s.badge}`}
+                  aria-current={i === index ? 'true' : undefined}
+                  className={`h-2 rounded-full transition-all shadow-sm ${
+                    i === index ? 'w-6 bg-[#a3efb0]' : 'w-2 bg-white/75 hover:bg-white'
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* Bottom-right photo counter pill */}
+            <span className="pointer-events-none absolute right-3 bottom-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-[2px] sm:right-4 sm:bottom-4">
+              <Camera size={12} /> {index + 1}/{slides.length}
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Bottom white info panel */}
+      <div className={`${compact ? 'p-4 sm:p-5 lg:p-6' : 'p-4 sm:p-6 lg:p-7'}`}>
         <h2
-          className={`mt-3 font-display font-bold leading-[1.03] tracking-[-.04em] text-white ${
-            compact ? 'text-2xl sm:text-4xl' : 'text-[clamp(2rem,4.6vw,3.6rem)]'
+          className={`font-display font-bold leading-tight tracking-[-.035em] text-ink ${
+            compact ? 'text-xl sm:text-2xl lg:text-[28px]' : 'text-2xl sm:text-3xl lg:text-[34px]'
           }`}
         >
           {slide.title}
         </h2>
-        <p className="mt-3 max-w-[480px] text-sm leading-relaxed font-medium text-[#eefaf0] sm:text-base">
+        <p className="mt-1 text-sm font-semibold leading-relaxed text-brand sm:text-[15px]">
           {slide.subtitle}
         </p>
 
         {pills.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-muted sm:text-sm">
             {pills.map(({ icon: PillIcon, label }) => (
-              <span
-                key={label}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white backdrop-blur-[2px]"
-              >
-                <PillIcon size={13} className="text-[#a9efae]" /> {label}
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <PillIcon size={15} className="shrink-0 text-brand" />
+                <span>{label}</span>
               </span>
             ))}
           </div>
         )}
-      </div>
 
-      {slides.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={prev}
-            aria-label="Previous slide"
-            className="absolute top-1/2 left-3 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/50 bg-white/85 text-[#0B3B1E] shadow-md transition hover:bg-white"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={next}
-            aria-label="Next slide"
-            className="absolute top-1/2 right-3 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/50 bg-white/85 text-[#0B3B1E] shadow-md transition hover:bg-white"
-          >
-            <ChevronRight size={20} />
-          </button>
-          <div className="absolute right-5 bottom-4 z-20 flex items-center gap-1.5">
-            {slides.map((s, i) => (
-              <button
-                key={s.image}
-                type="button"
-                onClick={() => setIndex(i)}
-                aria-label={`View slide ${i + 1}: ${s.badge}`}
-                aria-current={i === index ? 'true' : undefined}
-                className={`h-2 rounded-full transition-all ${
-                  i === index ? 'w-7 bg-[#a9efae]' : 'w-2 bg-white/55 hover:bg-white/85'
-                }`}
-              />
-            ))}
+        {actions.length > 0 && (
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+            {actions.map((action, idx) => {
+              const ActionIcon = action.icon
+              const isPrimary = action.variant !== 'outline' && idx === 0
+              return (
+                <button
+                  key={action.label}
+                  type="button"
+                  onClick={action.onClick}
+                  className={
+                    isPrimary
+                      ? 'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-forest'
+                      : 'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 py-2.5 text-sm font-extrabold text-forest transition hover:bg-mint'
+                  }
+                >
+                  {ActionIcon && <ActionIcon size={17} />}
+                  <span>{action.label}</span>
+                </button>
+              )
+            })}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </section>
   )
 }
 
 const visitFarmSlides = [
   {
-    image: '/farmforus/visit-hero-farm.webp',
-    badge: 'Visit Real Farms',
+    image: '/farmforus/visit-farm-banner.jpg',
+    badge: 'Farm Visits',
     title: 'Walk the Fields. Meet the Growers.',
     subtitle: 'Spend a refreshing day touring working farms, green crop trails, and family-friendly countryside spaces.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/farm-produce-1.jpg',
+    badge: 'Fresh Farm Produce',
+    title: 'Handpicked Straight From the Field.',
+    subtitle: 'See crisp heirloom tomatoes, peppers, greens, and carrots harvested fresh during your farm visit.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/farm-produce-2.jpg',
+    badge: 'Harvest Experience',
+    title: 'Farm-Fresh Baskets & Country Charm.',
+    subtitle: 'Experience authentic rural harvests and learn how seasonal vegetables are grown with care.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/visit-hero-farm.webp',
+    badge: 'Working Farms',
+    title: 'Explore Green Farmlands.',
+    subtitle: 'Guided tours across thriving orchards, vegetable beds, and countryside spaces.',
     position: 'object-center',
   },
   {
@@ -153,6 +263,13 @@ const visitFarmSlides = [
 
 const farmStaySlides = [
   {
+    image: '/farmforus/farm-stay-banner.jpg',
+    badge: 'Farm Stay',
+    title: 'Relax, Reconnect & Experience Farm Life.',
+    subtitle: 'Unwind in peaceful farmhouse suites, cozy verandas, and starry evening campfires surrounded by green fields.',
+    position: 'object-center',
+  },
+  {
     image: '/farmforus/stay-hero-villa.jpg',
     badge: 'Hillside Farmhouse Villa',
     title: 'Wake Up Surrounded by Green Hills.',
@@ -177,7 +294,14 @@ const farmStaySlides = [
 
 const produceHubSlides = [
   {
-    image: '/farmforus/cold-storage-1.jpg',
+    image: '/farmforus/produce-hub-banner.jpg',
+    badge: 'Produce Hub Network',
+    title: 'Farm Produce Hubs Built for Growers.',
+    subtitle: 'Freshly harvested vegetables, tomatoes, greens, and carrots delivered straight from local farms to your community.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/cold-storage-card.jpg',
     badge: 'Commercial Cold Storage',
     title: 'Keep Every Harvest Peak Fresh.',
     subtitle: 'Temperature-controlled commercial vegetable cold storage locking in nutrition from farm gate to your kitchen.',
@@ -232,11 +356,62 @@ const produceHubSlides = [
   },
 ]
 
+const homeHeroSlides = [
+  {
+    image: '/farmforus/farm-visit.webp',
+    badge: 'Agritourism & Stays',
+    title: 'Visit Real Farms. Stay in Nature.',
+    subtitle: 'Book guided farm tours, orchard walks, and peaceful overnight stays directly with verified local farm hosts.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/visit-hero-apples.jpg',
+    badge: 'Orchard Walks',
+    title: 'Explore Fresh Fruit Orchards.',
+    subtitle: 'Walk through lush fruit groves, learn seasonal harvesting, and enjoy crisp produce straight from growers.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/stay-hero-villa.jpg',
+    badge: 'Countryside Stays',
+    title: 'Wake Up Surrounded by Green Hills.',
+    subtitle: 'Relax in farmhouse rooms, stone cottages, eco camping tents, and peaceful rural retreats.',
+    position: 'object-center',
+  },
+  {
+    image: '/farmforus/produce-hub-hero.jpg',
+    badge: 'Produce Hubs',
+    title: 'Fresh Local Produce Hubs Near You.',
+    subtitle: 'Connect directly with nearby farmers and climate-controlled collection hubs for daily harvests.',
+    position: 'object-center',
+  },
+]
+
+export function HomeHero({ onVisitFarms, onFarmStays }) {
+  return (
+    <SectionHeroCarousel
+      slides={homeHeroSlides}
+      ariaLabel="farmforus featured highlights"
+      icon={Leaf}
+      verifiedLabel="Verified Agritourism Platform"
+      pills={[
+        { icon: Sprout, label: 'Real Working Farms' },
+        { icon: BedDouble, label: 'Peaceful Overnight Stays' },
+        { icon: Building2, label: 'Local Produce Hubs' },
+      ]}
+      actions={[
+        { label: 'Farm Visits', icon: Sprout, onClick: onVisitFarms, variant: 'primary' },
+        { label: 'Farm Stays', icon: BedDouble, onClick: onFarmStays, variant: 'outline' },
+      ]}
+    />
+  )
+}
+
 export function VisitFarmsHero({ compact = false }) {
   return (
     <SectionHeroCarousel
       slides={visitFarmSlides}
-      ariaLabel="Visit farms showcase"
+      ariaLabel="Farm visits showcase"
       compact={compact}
       icon={Trees}
       pills={[

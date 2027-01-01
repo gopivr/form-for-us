@@ -17,6 +17,8 @@
 @layer base {
   html {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     font-family: var(--font-sans);
@@ -24,6 +26,8 @@
     background-color: #ffffff;
     -webkit-font-smoothing: antialiased;
     overflow-wrap: break-word;
+    overflow-x: clip;
+    min-width: 0;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
@@ -54,6 +58,12 @@
 /* Native dialog & slide-in drawer matching reference design */
 dialog:modal {
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+dialog:modal::-webkit-scrollbar {
+  display: none;
 }
 
 dialog::backdrop {

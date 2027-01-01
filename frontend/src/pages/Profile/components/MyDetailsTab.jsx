@@ -112,7 +112,16 @@ export default function MyDetailsTab({ activeTab }) {
         }
     };
 
-    const roleLabel = (userProfile?.role || 'customer').toUpperCase();
+    const rawRole = (userProfile?.role || 'customer').toLowerCase();
+    const roleLabel = rawRole === 'vendor' || rawRole === 'farm_owner'
+        ? 'FARM OWNER'
+        : rawRole === 'hub_owner'
+            ? 'PRODUCE HUB OWNER'
+            : rawRole === 'delivery_person' || rawRole === 'rider'
+                ? 'DELIVERY PARTNER'
+                : rawRole === 'admin'
+                    ? 'ADMIN'
+                    : 'CUSTOMER';
     const roleBadgeColor =
         userProfile?.role === 'vendor'
             ? 'bg-amber-50 text-amber-800 border-amber-200'

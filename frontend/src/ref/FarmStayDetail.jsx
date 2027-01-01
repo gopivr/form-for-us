@@ -33,6 +33,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money } from './farmModel';
 import SelectField from './SelectField';
+import VerifiedReviews from './VerifiedReviews';
 function StayPhoto({
   src,
   alt,
@@ -193,8 +194,10 @@ export default function FarmStayDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [lightboxIndex, lightboxPool.length]);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [closedDialogOpen, setClosedDialogOpen] = useState(false);
   const [bookingStep, setBookingStep] = useState("select");
   const [selectedStayId, setSelectedStayId] = useState(availableStays[0]?.id ?? stays[0]?.id ?? "");
+  const [bookingPhotoIdx, setBookingPhotoIdx] = useState(0);
   const [checkIn, setCheckIn] = useState(addDays(minDate, 1));
   const [checkOut, setCheckOut] = useState(addDays(minDate, 2));
   const [adults, setAdults] = useState(2);
@@ -216,6 +219,11 @@ export default function FarmStayDetail({
   const totalAmount = adultSubtotal + childSubtotal;
   const guestSummary = `${adults} Adult${adults !== 1 ? "s" : ""}${children > 0 ? `, ${children} Child${children !== 1 ? "ren" : ""}` : ""}`;
   const openBooking = (stay) => {
+    if (farm.isOpen === false) {
+      setBookingOpen(false);
+      setClosedDialogOpen(true);
+      return;
+    }
     if (stay) setSelectedStayId(stay.id);
     setBookingStep("select");
     setBookingError("");
@@ -229,6 +237,11 @@ export default function FarmStayDetail({
   const reviewCount = farm.reviews?.length ?? farm.reviewCount ?? 0;
   const averageRating = farm.rating && reviewCount > 0 ? farm.rating : 0;
   const handleConfirm = async () => {
+    if (farm.isOpen === false) {
+      setBookingOpen(false);
+      setClosedDialogOpen(true);
+      return;
+    }
     if (!viewer && !demoMode) {
       setBookingOpen(false);
       onSignIn();
@@ -256,6 +269,20 @@ export default function FarmStayDetail({
     { icon: Coffee, label: "Morning sunrise", note: "Fresh air & quiet mornings" },
     { icon: ShieldCheck, label: "Verified local host", note: "Direct farm stay request" }
   ];
+  const hasSecurity = Boolean(farm.securityAvailable || (farm.securityTypes?.length ?? 0) > 0 || farm.securityDetails);
+  const securitySummary = hasSecurity
+    ? [farm.securityTypes?.length ? farm.securityTypes.join(", ") : "On-site security", farm.securityDetails].filter(Boolean).join(" · ")
+    : "Not specified by host";
+  const stayActivities = Array.from(new Set([...(farm.activities ?? []), ...(farm.includedActivities ?? []), ...(farm.kidsActivities ?? [])].filter(Boolean)));
+  const displayTimings = farm.visitTimings || `${farm.openingTime ?? "8:00 AM"} – ${farm.closingTime ?? "5:00 PM"}`;
+  const stayAmenitiesWithSecurity = [
+    ...amenities,
+    {
+      icon: ShieldCheck,
+      label: hasSecurity ? "On-site Security Available" : "Security Details",
+      note: securitySummary
+    }
+  ];
   return <div className="pb-28">{
     /* Top back bar */
   }<div className="mb-4 flex items-center justify-between gap-3"><button
@@ -265,7 +292,7 @@ export default function FarmStayDetail({
   ><ArrowLeft size={17} /> Back to {backLabel}</button><span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAF7] px-3 py-1.5 text-xs font-bold text-[#064E3B]"><MapPin size={13} className="text-[#059669]" /> {farm.area}</span></div>{
     /* 1. DEDICATED FARM STAY HERO */
   }<section className="overflow-hidden rounded-[26px] border border-[#E5E7EB] bg-white shadow-[0_6px_28px_rgba(6,78,59,0.06)]"><div
-    className="relative aspect-[16/10] w-full overflow-hidden bg-[#0b241c] sm:aspect-[2.15/1]"
+    className="relative h-[180px] w-full overflow-hidden bg-[#0b241c] sm:h-[220px] md:h-[250px] lg:h-[280px] xl:h-[300px]"
     onMouseEnter={() => setHeroPaused(true)}
     onMouseLeave={() => setHeroPaused(false)}
     onTouchStart={() => setHeroPaused(true)}
@@ -332,11 +359,11 @@ export default function FarmStayDetail({
   ].map((item) => <div key={item.label} className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] p-3.5"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.bg} ${item.color}`}><item.icon size={19} /></span><div className="min-w-0"><p className="truncate text-[11px] font-bold tracking-wide text-[#6B7280] uppercase">{item.label}</p><p className="truncate font-display text-sm font-bold text-[#111827] sm:text-base">{item.value}</p></div></div>)}</section>{
     /* 3. EXPANDING STAY GALLERY (sharp-cornered accordion) */
   }{stays.length > 0 && <section className="mt-9"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl min-w-0"><p className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold tracking-[.14em] text-[#059669] uppercase"><span className="size-1.5 rounded-full bg-[#10B981]" />
-                Choose your retreat
+                Where you'll stay
               </p><h2 className="font-display text-2xl leading-tight font-bold tracking-[-.03em] text-[#111827] sm:text-[32px]">
-                Available Accommodations
+                Our Farm Stays
               </h2><p className="mt-1 text-sm leading-relaxed text-[#6B7280]">
-                Hover or tap any accommodation to explore details, pricing, and remaining slots.
+                Handcrafted rooms, cozy retreats, and peaceful overnight spaces waiting for you on the farm.
               </p></div>{stays.length > 1 && <div className="flex shrink-0 items-center gap-2"><button
     type="button"
     aria-label="Previous accommodation"
@@ -403,7 +430,9 @@ export default function FarmStayDetail({
   }<section className="mt-9 rounded-[24px] border border-[#E5E7EB] bg-[#F8FAF7] p-5 sm:p-6"><SectionHeading
     kicker="What to expect"
     title="Stay Amenities & Timings"
-  /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{amenities.map((item) => <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5]/70 text-[#059669]"><item.icon size={18} /></span><div className="min-w-0"><p className="truncate text-sm font-extrabold text-[#111827]">{item.label}</p><p className="truncate text-xs text-[#6B7280]">{item.note}</p></div></div>)}</div><div className="mt-4 grid gap-2.5 sm:grid-cols-3"><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Sun size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Check-in:</strong> 2:00 PM onwards</span></div><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Moon size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Check-out:</strong> 11:00 AM</span></div><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Users size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Max group:</strong> Up to {farm.capacity} guests</span></div></div></section>{
+  /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{stayAmenitiesWithSecurity.map((item) => <div key={item.label} className="flex items-start gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5]/70 text-[#059669]"><item.icon size={18} /></span><div className="min-w-0"><p className="text-sm font-extrabold text-[#111827]">{item.label}</p><p className="text-xs text-[#6B7280]">{item.note}</p></div></div>)}</div><div className="mt-4 grid gap-2.5 sm:grid-cols-3"><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Sun size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Check-in:</strong> 2:00 PM onwards</span></div><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Moon size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Check-out:</strong> 11:00 AM</span></div><div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs"><Users size={15} className="shrink-0 text-[#059669]" /><span><strong className="text-[#111827]">Max group:</strong> Up to {farm.capacity} guests</span></div></div></section>{
+    /* 5b. VISIT SCHEDULE & FARM ACTIVITIES */
+  }<section className="mt-9 rounded-[24px] border border-[#E5E7EB] bg-white p-5 sm:p-6"><SectionHeading kicker="Plan your day" title="Visit Schedule & Farm Activities" /><div className="grid gap-3 sm:grid-cols-3"><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><CalendarDays size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Visit Days</p><p className="text-sm font-extrabold text-[#111827]">{farm.visitDays ?? "By appointment"}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Clock size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Opening Hours</p><p className="text-sm font-extrabold text-[#111827]">{displayTimings}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Users size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Group Capacity</p><p className="text-sm font-extrabold text-[#111827]">Up to {farm.capacity} guests</p></div></div></div>{stayActivities.length > 0 && <div className="mt-4"><p className="mb-2 text-xs font-extrabold tracking-[.12em] text-[#6B7280] uppercase">Farm Activities</p><div className="flex flex-wrap gap-2">{stayActivities.map((activity) => <span key={activity} className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8FAF7] px-3.5 py-2 text-xs font-bold text-[#064E3B]"><Star size={12} className="text-[#059669]" /> {activity}</span>)}</div></div>}</section>{
     /* 6. LOCATION MAP */
   }<section className="mt-9"><SectionHeading kicker="How to reach your stay" title="Find This Farm Stay" /><div className="overflow-hidden rounded-[24px] border border-[#E5E7EB] bg-white"><div className="relative h-[240px] w-full bg-[#F8FAF7] sm:h-[300px]"><iframe
     title={`Map location of ${farm.name}`}
@@ -417,6 +446,8 @@ export default function FarmStayDetail({
     rel="noopener noreferrer"
     className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#064E3B] px-4 text-sm font-extrabold text-white transition hover:bg-[#059669]"
   ><Navigation size={15} /> Get Directions <ExternalLink size={14} /></a></div></div></section>{
+    /* 6b. VERIFIED CUSTOMER REVIEWS */
+  }<VerifiedReviews id="stay-reviews" kicker="Guest feedback" title="Verified Customer Reviews" initialReviews={farm.reviews ?? []} defaultRating={farm.rating ?? 0} defaultName={viewer?.name ?? ''} />{
     /* 7. MORE FARM STAYS */
   }{moreStays.length > 0 && <section className="mt-10"><SectionHeading
     kicker="Keep exploring"
@@ -436,10 +467,10 @@ export default function FarmStayDetail({
   }<div className="fixed inset-x-0 bottom-[72px] z-20 border-t border-[#E5E7EB] bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(6,78,59,0.08)] backdrop-blur-sm lg:bottom-0"><div className="mx-auto flex w-full max-w-[1328px] items-center justify-between gap-3 sm:px-4 lg:px-8"><div className="min-w-0"><p className="truncate text-[11px] font-extrabold tracking-wide text-[#059669] uppercase">{stayAvailableSlots}/{stayTotalSlots} slots available
             </p><p className="truncate font-display text-lg font-bold text-[#111827]">{lowestNightly !== void 0 ? `${money(lowestNightly)} / night` : "Overnight Farm Stay"}</p></div><button
     type="button"
-    disabled={!availableStays.length}
+    disabled={farm.isOpen === false || !availableStays.length}
     onClick={() => openBooking(availableStays[0])}
     className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
-  ><CalendarDays size={16} /> Book Stay
+  ><CalendarDays size={16} /> {farm.isOpen === false ? "Temporarily Closed" : "Book Stay"}
           </button></div></div>{
     /* FULL-SCREEN LIGHTBOX */
   }{lightboxIndex !== null && lightboxPool[lightboxIndex] && <ModalShell title={`${lightboxIndex + 1} / ${lightboxPool.length}`} onClose={() => setLightboxIndex(null)} wide><div className="grid gap-3"><div className="relative h-[min(66dvh,640px)] w-full overflow-hidden rounded-2xl bg-[#061c15]"><Image
@@ -461,10 +492,44 @@ export default function FarmStayDetail({
     className="absolute top-1/2 right-3 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#064E3B] shadow-md hover:bg-white"
   ><ChevronRight size={22} /></button></>}</div><p className="text-center text-sm font-semibold text-[#374151]">{lightboxPool[lightboxIndex].caption}</p></div></ModalShell>}{
     /* OVERNIGHT STAY BOOKING MODAL */
-  }{bookingOpen && <ModalShell title={bookingStep === "confirmed" ? "Stay Confirmed" : "Book Overnight Stay"} onClose={() => setBookingOpen(false)}>{bookingStep === "select" && <div className="grid gap-4">{stays.length > 0 && <SelectField
+  }{bookingOpen && (() => {
+    const chosenStayPhotos = Array.from(new Set([
+      ...(chosenStay?.image ? [chosenStay.image] : []),
+      ...(Array.isArray(chosenStay?.images) ? chosenStay.images.filter(Boolean) : [])
+    ]));
+    const activeBookingPhotos = chosenStayPhotos.length > 0 ? chosenStayPhotos : [farm.image].filter(Boolean);
+    const safeBookingIdx = Math.max(0, Math.min(bookingPhotoIdx, Math.max(0, activeBookingPhotos.length - 1)));
+    return <ModalShell title={bookingStep === "confirmed" ? "Stay Confirmed" : "Book Overnight Stay"} onClose={() => setBookingOpen(false)} wide>{bookingStep === "select" && <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">{
+      /* Left: Selected Stay Multi-Photo Preview Album */
+    }<div className="grid gap-3"><div className="relative aspect-[16/10] w-full overflow-hidden rounded-[20px] bg-[#0b241c] shadow-sm">{activeBookingPhotos[safeBookingIdx] && <button
+      type="button"
+      onClick={() => openLightbox(activeBookingPhotos.map((src, i) => ({ src, caption: `${chosenStay?.name || farm.name} — Photo ${i + 1}` })), safeBookingIdx)}
+      aria-label={`Preview ${chosenStay?.name || farm.name} photo ${safeBookingIdx + 1} full screen`}
+      className="absolute inset-0"
+    ><StayPhoto src={activeBookingPhotos[safeBookingIdx]} alt={`${chosenStay?.name || farm.name} photo ${safeBookingIdx + 1}`} sizes="(max-width: 1024px) 100vw, 560px" eager /></button>}<span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#062b1f]/80 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-[2px]"><Camera size={12} /> {activeBookingPhotos.length} photo{activeBookingPhotos.length !== 1 ? "s" : ""}</span>{activeBookingPhotos.length > 1 && <><button
+      type="button"
+      aria-label="Previous stay photo"
+      onClick={() => setBookingPhotoIdx((safeBookingIdx - 1 + activeBookingPhotos.length) % activeBookingPhotos.length)}
+      className="absolute top-1/2 left-3 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-[#064E3B] shadow-md hover:bg-white"
+    ><ChevronLeft size={19} /></button><button
+      type="button"
+      aria-label="Next stay photo"
+      onClick={() => setBookingPhotoIdx((safeBookingIdx + 1) % activeBookingPhotos.length)}
+      className="absolute top-1/2 right-3 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-[#064E3B] shadow-md hover:bg-white"
+    ><ChevronRight size={19} /></button><span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-bold text-white">{safeBookingIdx + 1}/{activeBookingPhotos.length}</span></>}</div>{activeBookingPhotos.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{activeBookingPhotos.map((src, idx) => <button
+      key={`${src}-bk-${idx}`}
+      type="button"
+      onClick={() => setBookingPhotoIdx(idx)}
+      aria-label={`Select stay photo ${idx + 1}`}
+      aria-pressed={idx === safeBookingIdx}
+      className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-16 sm:w-24 ${idx === safeBookingIdx ? "border-[#059669] opacity-100 ring-2 ring-[#059669]/20" : "border-transparent opacity-65 hover:opacity-100"}`}
+    ><StayPhoto src={src} alt={`Thumbnail ${idx + 1}`} sizes="96px" /></button>)}</div>}{chosenStay && <div className="rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] p-3.5 text-xs text-[#374151]"><p className="font-display text-base font-bold text-[#111827]">{chosenStay.name}</p>{chosenStay.description && <p className="mt-1 leading-relaxed">{chosenStay.description}</p>}<div className="mt-2.5 flex flex-wrap gap-2 text-[11px] font-bold text-[#064E3B]">{chosenStay.roomQuantity && <span className="rounded-full bg-white px-2.5 py-0.5 border border-[#E5E7EB]">{chosenStay.roomQuantity}</span>}{chosenStay.roomCapacity && <span className="rounded-full bg-white px-2.5 py-0.5 border border-[#E5E7EB]">{chosenStay.roomCapacity}</span>}<span className="rounded-full bg-white px-2.5 py-0.5 border border-[#E5E7EB]">{chosenStay.providesLocalFood ? "Food Included" : "No Meals"}</span></div></div>}</div><div className="grid gap-4">{stays.length > 0 && <SelectField
     label="Accommodation"
     value={chosenStay?.id ?? ""}
-    onChange={setSelectedStayId}
+    onChange={(val) => {
+      setSelectedStayId(val);
+      setBookingPhotoIdx(0);
+    }}
     options={stays.map((s) => {
       const left = s.availableSlots ?? (s.available ? 1 : 0);
       const total = s.totalSlots ?? 1;
@@ -526,7 +591,7 @@ export default function FarmStayDetail({
     onClick={() => setBookingStep("details")}
     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 text-sm font-extrabold text-white hover:bg-[#064E3B] disabled:opacity-50"
   >
-                Continue to Guest Details <ArrowRight size={16} /></button></div>}{bookingStep === "details" && <form
+                Continue to Guest Details <ArrowRight size={16} /></button></div></div>}{bookingStep === "details" && <form
     onSubmit={(e) => {
       e.preventDefault();
       setBookingStep("payment");
@@ -568,5 +633,6 @@ export default function FarmStayDetail({
     className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white hover:bg-[#064E3B]"
   >
                 Done
-              </button></div>}</ModalShell>}</div>;
+              </button></div>}</ModalShell>;
+  })()}{closedDialogOpen && <ModalShell title="Farm Temporarily Closed" onClose={() => setClosedDialogOpen(false)}><div className="grid justify-items-center gap-3 py-2 text-center"><span className="grid size-14 place-items-center rounded-full bg-[#fff0e8] text-[#9b3d18]"><Clock size={26} /></span><h4 className="font-display text-2xl font-bold text-[#111827]">{farm.name} is currently closed</h4><p className="text-sm leading-relaxed text-[#6B7280]">Thank you for your interest! This farm is temporarily closed and not accepting overnight stay bookings or payments right now. You can still browse its details and check back soon.</p><button type="button" onClick={() => setClosedDialogOpen(false)} className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B]">Got It</button></div></ModalShell>}</div>;
 }

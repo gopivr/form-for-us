@@ -51,9 +51,10 @@ function App() {
                   <Router>
                     <Routes>
                       <Route path="/" element={<AuthJourney preview={adapter} initialStage="market" />} />
-                      <Route path="/auth" element={<AuthJourney preview={adapter} initialStage="roles" />} />
+                      <Route path="/auth" element={<AuthJourney preview={adapter} initialStage="login" />} />
                       <Route path="/roles" element={<AuthJourney preview={adapter} initialStage="roles" />} />
-                      <Route path="/login" element={<AuthJourney preview={adapter} initialStage="roles" />} />
+                      <Route path="/login" element={<AuthJourney preview={adapter} initialStage="login" />} />
+                      <Route path="/register" element={<AuthJourney preview={adapter} initialStage="roles" initialAuthMode="register" />} />
                       <Route path="/home" element={<AuthJourney preview={adapter} initialStage="market" />} />
                       <Route path="/marketplace" element={<AuthJourney preview={adapter} initialStage="market" />} />
                       <Route path="/visit-farms" element={<AuthJourney preview={adapter} initialStage="market" />} />

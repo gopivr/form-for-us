@@ -44,7 +44,7 @@ import FarmStayDetail from './FarmStayDetail';
 import ProfileView from './ProfileView';
 import OwnerProfilePanel from '../pages/Profile';
 import FarmLoader from './FarmLoader';
-import { FarmStaysHero, VisitFarmsHero } from './SectionHeroCarousel';
+import { FarmStaysHero, HomeHero, VisitFarmsHero } from './SectionHeroCarousel';
 import { AllHubsView, HubDetailView, LocalHubsSection } from './LocalHubs';
 const wrap = "mx-auto w-full max-w-[1328px] px-4 sm:px-8 lg:px-12";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-forest disabled:cursor-not-allowed disabled:bg-field disabled:text-muted";
@@ -53,7 +53,7 @@ const iconButton = "relative inline-flex size-11 shrink-0 items-center justify-c
 const input = "min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted";
 const tabIcons = {
   Home: House,
-  "Visit Farms": Sprout,
+  "Farm Visits": Sprout,
   "Farm Stays": BedDouble,
   Bookings: CalendarDays,
   Profile: UserRound,
@@ -61,10 +61,10 @@ const tabIcons = {
   Farms: Store,
   Saved: Heart
 };
-const guestNav = ["Home", "Visit Farms", "Farm Stays", "Bookings", "Profile"];
+const guestNav = ["Home", "Farm Visits", "Farm Stays", "Bookings", "Profile"];
 const hostNav = ["Dashboard", "Farms", "Bookings", "Profile"];
-const secondaryTabs = ["Saved", "Bookings", "Visit Farms", "Farm Stays", "Hubs"];
-const empty = { farms: [], hubs: [], viewer: null, bookings: [], listings: [] };
+const secondaryTabs = ["Saved", "Bookings", "Farm Visits", "Farm Stays", "Hubs", "Search"];
+const empty = { farms: [], hubs: [], products: [], viewer: null, bookings: [], listings: [] };
 const visitFilters = ["All", "Free Entry", "Paid Entry", "Guided farm tour", "Orchard visit", "Kids\u2019 activities"];
 const stayFilters = ["All", "Farmhouse Rooms", "Eco Camping Tents", "Mud Huts", "Treehouse Stay"];
 const asDate = (value) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
@@ -133,21 +133,24 @@ function Field({ label, children }) {
 }
 function FarmVisitCard({ farm, saved, onOpen, onToggleSave }) {
   const free = isFreeFarm(farm);
+  const isFarmOpen = farm.isOpen !== false;
   const adult = farm.ticketPricing?.adult ?? farm.price;
   const hasRating = Boolean(farm.reviews?.length || farm.rating && farm.reviewCount);
-  return <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><button type="button" onClick={onOpen} aria-label={`View ${farm.name}`} className="absolute inset-0"><Photo src={farm.image} alt={farm.name} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /></button><span className={`pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${free ? "bg-[#059669] text-white" : "bg-[#fef3c7] text-[#92400e]"}`}><Ticket size={12} /> {free ? "FREE ENTRY" : "PAID ENTRY"}</span><button
+  const cardTimings = farm.visitTimings || (farm.openingTime || farm.closingTime ? `${farm.openingTime || "8:00 AM"} – ${farm.closingTime || "5:00 PM"}` : "");
+  return <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><button type="button" onClick={onOpen} aria-label={`View ${farm.name}`} className="absolute inset-0"><Photo src={farm.image} alt={farm.name} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /></button><div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${free ? "bg-[#059669] text-white" : "bg-[#fef3c7] text-[#92400e]"}`}><Ticket size={12} /> {free ? "FREE ENTRY" : "PAID ENTRY"}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shadow-sm ${isFarmOpen ? "bg-white/95 text-[#064E3B]" : "bg-[#fff0e8] text-[#9b3d18]"}`}><span className={`size-1.5 rounded-full ${isFarmOpen ? "bg-[#059669]" : "bg-[#dc2626]"}`} /> {isFarmOpen ? "Open" : "Closed"}</span></div><button
     type="button"
     onClick={onToggleSave}
     aria-label={saved ? `Remove ${farm.name} from saved` : `Save ${farm.name}`}
     aria-pressed={saved}
     className="absolute top-2 right-2 grid size-10 place-items-center rounded-full bg-white text-forest shadow-sm hover:bg-mint"
-  ><Heart size={18} className={saved ? "fill-[#087c53] text-brand" : ""} /></button></div><div className="flex flex-1 flex-col p-4"><div className="flex items-center justify-between gap-2 text-xs font-bold text-brand"><span className="truncate">{farm.experience}</span>{hasRating && <span className="inline-flex shrink-0 items-center gap-1 text-ink"><Star size={12} className="fill-[#e69a1d] text-[#e69a1d]" />{(farm.rating ?? 0).toFixed(1)}</span>}</div><button type="button" onClick={onOpen} className="mt-1 block text-left font-display text-lg leading-tight font-semibold tracking-tight text-ink hover:text-brand sm:text-xl">{farm.name}</button><p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><MapPin size={14} className="shrink-0 text-brand" /><span className="truncate">{farm.area}</span>{typeof farm.acres === "number" && farm.acres > 0 && <><span aria-hidden="true" className="text-line">·</span><span className="shrink-0 font-semibold text-forest">{farm.acres} {farm.acres === 1 ? "Acre" : "Acres"}</span></>}</p><div className="mt-auto pt-3"><div className="mb-2.5 flex items-baseline gap-1"><span className="font-display text-xl font-bold text-forest">{free ? "\u20B90" : money(adult)}</span><span className="text-xs font-semibold text-muted">{free ? "\xB7 Free entry" : "/ adult"}</span></div><button type="button" onClick={onOpen} className={`${primary} w-full`}>{free ? "Book Free Visit" : "View & Book Visit"} <ArrowRight size={16} /></button></div></div></article>;
+  ><Heart size={18} className={saved ? "fill-[#087c53] text-brand" : ""} /></button></div><div className="flex flex-1 flex-col p-4"><div className="flex items-center justify-between gap-2 text-xs font-bold text-brand"><span className="truncate">{farm.experience}</span>{hasRating && <span className="inline-flex shrink-0 items-center gap-1 text-ink"><Star size={12} className="fill-[#e69a1d] text-[#e69a1d]" />{(farm.rating ?? 0).toFixed(1)}</span>}</div><button type="button" onClick={onOpen} className="mt-1 block text-left font-display text-lg leading-tight font-semibold tracking-tight text-ink hover:text-brand sm:text-xl">{farm.name}</button><p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><MapPin size={14} className="shrink-0 text-brand" /><span className="truncate">{farm.area}</span>{typeof farm.acres === "number" && farm.acres > 0 && <><span aria-hidden="true" className="text-line">·</span><span className="shrink-0 font-semibold text-forest">{farm.acres} {farm.acres === 1 ? "Acre" : "Acres"}</span></>}</p>{cardTimings && <p className="mt-1 text-xs font-semibold text-muted truncate">🕐 {cardTimings}</p>}{(farm.activities?.length ?? 0) > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{farm.activities.slice(0, 3).map((activity) => <span key={activity} className="inline-flex items-center rounded-full border border-line bg-field px-2.5 py-0.5 text-[11px] font-bold text-forest">{activity}</span>)}{farm.activities.length > 3 && <span className="inline-flex items-center rounded-full bg-mint px-2 py-0.5 text-[11px] font-extrabold text-brand">+{farm.activities.length - 3} more</span>}</div>}<div className="mt-auto pt-3"><div className="mb-2.5 flex items-baseline gap-1"><span className="font-display text-xl font-bold text-forest">{free ? "\u20B90" : money(adult)}</span><span className="text-xs font-semibold text-muted">{free ? "\xB7 Free entry" : "/ adult"}</span></div><button type="button" onClick={onOpen} className={`${primary} w-full`}>{!isFarmOpen ? "Closed · View Details" : free ? "Book Free Visit" : "View & Book Visit"} <ArrowRight size={16} /></button></div></div></article>;
 }
 function FarmStayCard({ farm, saved, onOpen, onToggleSave }) {
   const stays = farm.stays ?? [];
   const availableCount = stays.filter((s) => s.available).length;
   const starting = minStayPrice(farm);
-  return <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><button type="button" onClick={onOpen} aria-label={`View stays at ${farm.name}`} className="absolute inset-0"><Photo src={stays[0]?.image ?? farm.image} alt={`${farm.name} stay`} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /></button><span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-forest px-2.5 py-1 text-[11px] font-extrabold text-white shadow-sm"><BedDouble size={12} /> {stays.length} stay{stays.length !== 1 ? "s" : ""}</span><button
+  const isFarmOpen = farm.isOpen !== false;
+  return <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><button type="button" onClick={onOpen} aria-label={`View stays at ${farm.name}`} className="absolute inset-0"><Photo src={stays[0]?.image ?? farm.image} alt={`${farm.name} stay`} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /></button><div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-forest px-2.5 py-1 text-[11px] font-extrabold text-white shadow-sm"><BedDouble size={12} /> {stays.length} stay{stays.length !== 1 ? "s" : ""}</span><span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold shadow-sm ${isFarmOpen ? "bg-white/95 text-[#064E3B]" : "bg-[#fff0e8] text-[#9b3d18]"}`}><span className={`size-1.5 rounded-full ${isFarmOpen ? "bg-[#059669]" : "bg-[#dc2626]"}`} /> {isFarmOpen ? "Open" : "Closed"}</span></div><button
     type="button"
     onClick={onToggleSave}
     aria-label={saved ? `Remove ${farm.name} from saved` : `Save ${farm.name}`}
@@ -184,11 +187,15 @@ export default function Marketplace({
   const [modal, setModal] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selected, setSelected] = useState("");
+  const [selectedBooking, setSelectedBooking] = useState(null);
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchBoxRef = useRef(null);
   const [visitFilter, setVisitFilter] = useState("All");
   const [stayFilter, setStayFilter] = useState("All");
   const [area, setArea] = useState(areas[0]);
   const [localOnly, setLocalOnly] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
   const [savedFarms, setSavedFarms] = useState([]);
   const [hydrated, setHydrated] = useState(false);
   const [authMode, setAuthMode] = useState("login");
@@ -202,14 +209,14 @@ export default function Marketplace({
     try {
       if (preview) {
         const body2 = await preview.load();
-        setData({ farms: body2.farms, hubs: body2.hubs ?? [], viewer: body2.viewer, bookings: body2.bookings, listings: body2.listings });
+        setData({ farms: body2.farms ?? [], hubs: body2.hubs ?? [], products: body2.products ?? [], viewer: body2.viewer, bookings: body2.bookings ?? [], listings: body2.listings ?? [] });
         setLoadError("");
         return;
       }
       const result = await fetch("/market-data", { cache: "no-store" });
       const body = await result.json();
       if (!result.ok) throw new Error(body.error);
-      setData({ farms: body.farms ?? [], hubs: body.hubs ?? [], viewer: body.viewer ?? null, bookings: body.bookings ?? [], listings: body.listings ?? [] });
+      setData({ farms: body.farms ?? [], hubs: body.hubs ?? [], products: body.products ?? [], viewer: body.viewer ?? null, bookings: body.bookings ?? [], listings: body.listings ?? [] });
       setLoadError("");
     } catch {
       setLoadError("We couldn\u2019t load farms right now. Please try again.");
@@ -240,6 +247,22 @@ export default function Marketplace({
     const id = setTimeout(() => setNotice(""), 3200);
     return () => clearTimeout(id);
   }, [notice]);
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, []);
   const currentHistoryEntry = () => tab === "Farm" ? { tab, farmId: activeFarmId, focusStays } : tab === "Stay" ? { tab, stayFarmId: activeStayFarmId } : tab === "Hub" ? { tab, hubId: activeHubId } : { tab };
   const go = (target, reset = false) => {
     if (reset) {
@@ -354,9 +377,13 @@ export default function Marketplace({
   };
   const applySearch = (value) => {
     setSearch(value);
-    if (value.trim() && tab !== "Visit Farms" && tab !== "Farm Stays") {
-      go("Visit Farms");
-    }
+    setSearchOpen(Boolean(value.trim()));
+  };
+  const submitSearch = (event) => {
+    event.preventDefault();
+    if (!search.trim()) return;
+    setSearchOpen(false);
+    go("Search");
   };
   async function save(payload, success, after) {
     if (busy) return false;
@@ -390,37 +417,87 @@ export default function Marketplace({
     handler(new FormData(event.currentTarget));
   };
   const query = search.trim().toLowerCase();
-  const matchesSearch = (f) => !query || `${f.name} ${f.area} ${f.experience} ${f.description} ${(f.stays ?? []).map((s) => s.name).join(" ")}`.toLowerCase().includes(query);
+  const matchesSearch = (f) => {
+    if (!query) return true;
+    const staysText = (f.stays ?? []).map((s) => `${s.name} ${s.description ?? ""}`).join(" ");
+    const activitiesText = (f.activities ?? []).join(" ");
+    const cropsText = (f.crops ?? []).map((c) => `${c.name ?? ""} ${c.kind ?? ""}`).join(" ");
+    return `${f.name} ${f.area} ${f.address ?? ""} ${f.owner ?? ""} ${f.experience} ${f.description} ${staysText} ${activitiesText} ${cropsText}`.toLowerCase().includes(query);
+  };
+  const matchesHubSearch = (h) => !query || `${h.name} ${h.location} ${h.address ?? ""} ${h.ownerName ?? ""} ${h.description ?? ""}`.toLowerCase().includes(query);
+  const matchesProductSearch = (p) => !query || `${p.name} ${p.category ?? ""} ${p.farm ?? ""} ${p.area ?? ""} ${p.description ?? ""}`.toLowerCase().includes(query);
+  const dynamicVisitFilters = (() => {
+    const pills = ["All"];
+    if (data.farms.some((f) => isFreeFarm(f))) pills.push("Free Entry");
+    if (data.farms.some((f) => !isFreeFarm(f))) pills.push("Paid Entry");
+    const seen = new Set(pills.map((p) => p.toLowerCase()));
+    data.farms.forEach((f) => {
+      const list = [...(f.activities ?? []), ...(f.includedActivities ?? []), ...(f.kidsActivities ?? [])];
+      list.forEach((act) => {
+        const clean = String(act || "").trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          pills.push(clean);
+        }
+      });
+    });
+    return pills;
+  })();
   const filteredVisits = data.farms.filter((f) => {
+    if (openOnly && f.isOpen === false) return false;
     if (localOnly && f.area !== area) return false;
     if (!matchesSearch(f)) return false;
     if (visitFilter === "Free Entry") return isFreeFarm(f);
     if (visitFilter === "Paid Entry") return !isFreeFarm(f);
-    if (visitFilter !== "All") return f.experience === visitFilter;
+    if (visitFilter !== "All") {
+      const allActs = [...(f.activities ?? []), ...(f.includedActivities ?? []), ...(f.kidsActivities ?? []), f.experience]
+        .filter(Boolean)
+        .map((a) => String(a).toLowerCase().trim());
+      return allActs.includes(visitFilter.toLowerCase().trim());
+    }
     return true;
   });
   const stayFarms = data.farms.filter((f) => (f.stays?.length ?? 0) > 0);
   const totalStayOptions = stayFarms.reduce((sum, f) => sum + (f.stays?.length ?? 0), 0);
+  const dynamicStayFilters = (() => {
+    const pills = ["All"];
+    const seen = new Set(["all"]);
+    stayFarms.forEach((f) => {
+      (f.stays ?? []).forEach((s) => {
+        const clean = String(s.name || "").trim();
+        if (clean && !seen.has(clean.toLowerCase())) {
+          seen.add(clean.toLowerCase());
+          pills.push(clean);
+        }
+      });
+    });
+    return pills;
+  })();
   const filteredStays = stayFarms.filter((f) => {
     if (localOnly && f.area !== area) return false;
     if (!matchesSearch(f)) return false;
     if (stayFilter === "All") return true;
-    return (f.stays ?? []).some((s) => s.name.toLowerCase().includes(stayFilter.toLowerCase().replace(/s$/, "")));
+    return (f.stays ?? []).some((s) => String(s.name || "").toLowerCase().trim() === stayFilter.toLowerCase().trim());
   });
+  const searchFarmMatches = query ? data.farms.filter((f) => matchesSearch(f)) : [];
+  const searchStayMatches = query ? stayFarms.flatMap((f) => (f.stays ?? []).filter((s) => `${s.name} ${s.description ?? ""} ${f.name} ${f.area}`.toLowerCase().includes(query)).map((s) => ({ farm: f, stay: s }))) : [];
+  const searchHubMatches = query ? data.hubs.filter((h) => h.published !== false && matchesHubSearch(h)) : [];
+  const searchProductMatches = query ? (data.products ?? []).filter((p) => matchesProductSearch(p)) : [];
+  const totalSearchMatches = searchFarmMatches.length + searchStayMatches.length + searchHubMatches.length + searchProductMatches.length;
   const activeFarm = data.farms.find((f) => f.id === activeFarmId);
   const activeStayFarm = data.farms.find((f) => f.id === activeStayFarmId);
   const activeHub = data.hubs.find((h) => h.id === activeHubId);
   const moreFarms = activeFarm ? data.farms.filter((f) => f.id !== activeFarm.id).slice(0, 3) : [];
   const moreStays = activeStayFarm ? stayFarms.filter((f) => f.id !== activeStayFarm.id).slice(0, 3) : [];
   const backTarget = history.at(-1) ?? { tab: homeTab };
-  const backLabelFor = (entry) => entry.tab === "Farm" ? "Visit Farms" : entry.tab === "Stay" ? "Farm Stays" : entry.tab;
-  const showBackBar = tab !== "Farm" && tab !== "Stay" && tab !== "Hub" && tab !== "Visit Farms" && tab !== "Farm Stays" && tab !== "Hubs" && tab !== homeTab && (secondaryTabs.includes(tab) || history.length > 0);
+  const backLabelFor = (entry) => entry.tab === "Farm" ? "Farm Visits" : entry.tab === "Stay" ? "Farm Stays" : entry.tab;
+  const showBackBar = tab !== "Farm" && tab !== "Stay" && tab !== "Hub" && tab !== "Farm Visits" && tab !== "Farm Stays" && tab !== "Hubs" && tab !== homeTab && (secondaryTabs.includes(tab) || history.length > 0);
   const bookingStatusClass = (state) => {
     if (state === "Confirmed") return "bg-brand text-white";
     if (state === "Cancelled" || state === "Declined") return "bg-[#fff0e8] text-[#863817]";
     return "bg-mint text-forest";
   };
-  const renderBookings = () => data.bookings.length ? <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">{data.bookings.map((b) => <article key={b.id} className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-line bg-white p-4 shadow-[0_2px_10px_#1c412106]"><div className="flex min-w-0 items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-brand"><CalendarDays size={19} /></span><strong className="truncate font-display text-base font-bold text-forest">{b.name}</strong></span><span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${bookingStatusClass(b.state)}`}>{b.state}</span></div><p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted"><span>{asDate(b.date)}</span><span className="inline-flex items-center gap-1"><Users size={13} className="text-brand" /> {b.guests} guest{b.guests !== 1 ? "s" : ""}</span></p>{b.state === "Requested" && <div className="border-t border-line pt-2.5"><button
+  const renderBookings = () => data.bookings.length ? <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">{data.bookings.map((b) => <article key={b.id} role="button" tabIndex={0} onClick={() => setSelectedBooking(b)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedBooking(b); } }} className="grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-line bg-white p-4 shadow-[0_2px_10px_#1c412106] transition hover:border-brand hover:shadow-md"><div className="flex min-w-0 items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint text-brand"><CalendarDays size={19} /></span><span className="min-w-0"><strong className="block truncate font-display text-base font-bold text-forest">{b.name}</strong>{isHost && b.customerName && <span className="block truncate text-xs font-semibold text-muted">{b.customerName}</span>}</span></span>{b.state !== "Confirmed" && <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold ${bookingStatusClass(b.state)}`}>{b.state}</span>}</div><p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted"><span>{asDate(b.date)}</span><span className="inline-flex items-center gap-1"><Users size={13} className="text-brand" /> {b.guests} guest{b.guests !== 1 ? "s" : ""}</span><span className="ml-auto text-brand font-extrabold">View details →</span></p>{b.state === "Requested" && <div className="border-t border-line pt-2.5" onClick={(e) => e.stopPropagation()}><button
     type="button"
     disabled={busy}
     className={outline}
@@ -428,9 +505,9 @@ export default function Marketplace({
   >{customer ? "Cancel request" : "Decline request"}</button></div>}</article>)}</div> : <Empty
     icon={CalendarDays}
     title="No bookings yet"
-    text="Explore Visit Farms or Farm Stays to request your first countryside experience."
-    action={customer ? "Visit Farms" : void 0}
-    onAction={() => go("Visit Farms")}
+    text="Explore Farm Visits or Farm Stays to request your first countryside experience."
+    action={customer ? "Farm Visits" : void 0}
+    onAction={() => go("Farm Visits")}
   />;
   const locationButton = <button
     type="button"
@@ -440,54 +517,57 @@ export default function Marketplace({
   return <div className="min-h-screen w-full overflow-x-clip bg-white pb-[80px] text-ink lg:pb-0">{
     /* Top announcement bar — scrolls away */
   }<div className="bg-[#073c2c] text-white"><div className={`${wrap} flex min-h-9 items-center justify-center gap-4 py-1.5 text-center text-xs font-bold sm:justify-between`}><span className="hidden items-center gap-2 sm:inline-flex"><Sprout size={14} className="text-[#abedba]" /> Real farms. Peaceful stays.
-          </span><span className="inline-flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#a2efb0]" /> Visit farms &amp; book countryside stays
+          </span><span className="inline-flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#a2efb0]" /> Farm visits &amp; countryside stays
           </span><button type="button" onClick={() => open("partners")} className="hidden min-h-7 items-center gap-1.5 text-[#c3f7cf] hover:underline sm:inline-flex">
             List your farm <ArrowUpRight size={13} /></button></div></div>{
-    /* Sticky main header — logo + location strictly side by side on one row */
-  }<header className="sticky top-0 z-30 border-b border-line bg-white"><div className={`${wrap} flex min-h-[72px] flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2.5 sm:gap-x-5 sm:py-3`}>{
-    /* Row 1 on mobile: Logo left + Location right, strictly side by side */
-  }<div className="flex w-full min-w-0 items-center justify-between gap-2 sm:contents"><button type="button" onClick={() => go(homeTab, true)} className="min-h-10 shrink-0" aria-label="farmforus home"><Logo compact /></button>{customer ? <div className="min-w-0 max-w-[48%] sm:ml-0 sm:max-w-none lg:border-l lg:border-line lg:pl-3">{locationButton}</div> : <button
+    /* Sticky main header — Logo, Search bar, Location (after search), Actions */
+  }<header className="sticky top-0 z-30 border-b border-line bg-white"><div className={`${wrap} flex min-h-[72px] flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2.5 sm:flex-nowrap sm:gap-x-3 md:gap-x-4 lg:gap-x-5 sm:py-3`}>{
+    /* Row 1 on mobile: Logo left + Sign in/Menu right */
+  }<div className="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto sm:shrink-0"><button type="button" onClick={() => go(homeTab, true)} className="min-h-10 shrink-0" aria-label="farmforus home"><Logo compact /></button><div className="flex items-center gap-1.5 sm:hidden">{customer && <button type="button" onClick={() => go("Saved")} className={`${iconButton} size-10`} aria-label="Saved farms"><Heart size={19} />{savedFarms.length > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand" />}</button>}<button
+    type="button"
+    onClick={() => viewer ? go("Profile", true) : signIn()}
+    aria-label={viewer ? "Profile" : "Sign in"}
+    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line px-2.5 text-xs font-extrabold text-forest hover:bg-mint"
+  ><UserRound size={15} /><span className="max-w-[72px] truncate">{viewer ? viewer.name.split(" ")[0] : "Sign in"}</span></button>{!customer && <button
     type="button"
     aria-label="Open menu"
     aria-expanded={drawerOpen}
     aria-controls="side-nav-drawer"
     onClick={() => setDrawerOpen(true)}
-    className={`${iconButton} border border-line bg-field sm:!hidden`}
-  ><Menu size={22} /></button>}</div>{
-    /* Row 2 on mobile: Hamburger + Search bar side by side */
-  }{customer && <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:min-w-[200px] sm:flex-1"><button
+    className={`${iconButton} size-10 border border-line bg-field`}
+  ><Menu size={20} /></button>}</div></div>{
+    /* Row 2 on mobile: Hamburger + Search bar with live dropdown + Location AFTER search */
+  }{customer && <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:gap-3 lg:gap-4"><button
     type="button"
     aria-label="Open menu"
     aria-expanded={drawerOpen}
     aria-controls="side-nav-drawer"
     onClick={() => setDrawerOpen(true)}
-    className={`${iconButton} border border-line bg-field sm:!hidden`}
-  ><Menu size={22} /></button><form
+    className={`${iconButton} size-10 shrink-0 border border-line bg-field sm:!hidden`}
+  ><Menu size={20} /></button><div ref={searchBoxRef} className="relative min-w-0 flex-1"><form
     role="search"
-    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] border border-line bg-field px-3 sm:gap-2.5 sm:px-3.5"
-    onSubmit={(event) => {
-      event.preventDefault();
-      if (tab !== "Farm Stays") go("Visit Farms");
-    }}
+    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] border border-line bg-field px-3 focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/15 sm:gap-2.5 sm:px-3.5"
+    onSubmit={submitSearch}
   ><Search size={18} className="shrink-0 text-brand" /><input
-    aria-label="Search farms and stays"
+    aria-label="Search farms, products, stays, visits, or produce hubs"
     type="search"
     value={search}
+    onFocus={() => { if (search.trim()) setSearchOpen(true); }}
     onChange={(e) => applySearch(e.target.value)}
-    placeholder="Search farms, orchards, or stays..."
+    placeholder="Search farms, products, stays, visits, hubs..."
     className="min-h-11 min-w-0 grow bg-transparent text-sm text-ink !outline-none placeholder:text-muted"
-  />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="grid size-8 place-items-center rounded-lg text-muted hover:bg-mint hover:text-forest"><X size={16} /></button>}</form></div>}{
+  />{search && <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} aria-label="Clear search" className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-mint hover:text-forest"><X size={16} /></button>}</form>{searchOpen && query && <div role="listbox" aria-label="Search results" className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-[min(70dvh,460px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-2 shadow-2xl">{totalSearchMatches === 0 ? <div className="px-4 py-6 text-center"><p className="text-sm font-bold text-ink">No results for “{search.trim()}”</p><p className="mt-1 text-xs text-muted">Try searching for a farm name, product, stay type, visit, or produce hub.</p></div> : <div className="grid gap-2">{searchFarmMatches.length > 0 && <div><p className="px-3 pt-1 pb-1 text-[11px] font-extrabold tracking-[.12em] text-muted uppercase">Farms &amp; Visits</p>{searchFarmMatches.slice(0, 4).map((f) => <button key={`sf-${f.id}`} type="button" onClick={() => { setSearchOpen(false); openFarm(f.id, false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-mint"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-mint text-brand"><Sprout size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{f.name}</span><span className="block truncate text-xs text-muted">{f.experience} · {f.area}</span></span><ArrowRight size={14} className="shrink-0 text-muted" /></button>)}</div>}{searchStayMatches.length > 0 && <div className="border-t border-line pt-1"><p className="px-3 pt-1 pb-1 text-[11px] font-extrabold tracking-[.12em] text-muted uppercase">Farm Stays</p>{searchStayMatches.slice(0, 4).map(({ farm: f, stay: s }) => <button key={`ss-${f.id}-${s.id}`} type="button" onClick={() => { setSearchOpen(false); openStay(f.id); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-mint"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#f4f8f5] text-forest"><BedDouble size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{s.name}</span><span className="block truncate text-xs text-muted">{f.name} · {f.area}</span></span><ArrowRight size={14} className="shrink-0 text-muted" /></button>)}</div>}{searchHubMatches.length > 0 && <div className="border-t border-line pt-1"><p className="px-3 pt-1 pb-1 text-[11px] font-extrabold tracking-[.12em] text-muted uppercase">Produce Hubs</p>{searchHubMatches.slice(0, 4).map((h) => <button key={`sh-${h.id}`} type="button" onClick={() => { setSearchOpen(false); openHub(h.id); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-mint"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#e6f0fb] text-[#1d4e89]"><Building2 size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{h.name}</span><span className="block truncate text-xs text-muted">{h.location}</span></span><ArrowRight size={14} className="shrink-0 text-muted" /></button>)}</div>}{searchProductMatches.length > 0 && <div className="border-t border-line pt-1"><p className="px-3 pt-1 pb-1 text-[11px] font-extrabold tracking-[.12em] text-muted uppercase">Products</p>{searchProductMatches.slice(0, 4).map((p) => <button key={`sp-${p.id}`} type="button" onClick={() => { setSearchOpen(false); go("Search"); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-mint"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#faeedc] text-[#855015]"><Package size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{p.name}</span><span className="block truncate text-xs text-muted">{p.category} · {p.farm}</span></span><span className="shrink-0 text-xs font-extrabold text-forest">{p.price ? money(p.price) : ""}</span></button>)}</div>}<button type="button" onClick={() => { setSearchOpen(false); go("Search"); }} className="mt-1 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-field px-3 text-xs font-extrabold text-forest hover:bg-mint">View all {totalSearchMatches} results <ArrowRight size={14} /></button></div>}</div>}</div><div className="hidden min-w-0 max-w-[180px] shrink-0 sm:block md:max-w-[210px] lg:max-w-[240px] lg:border-l lg:border-line lg:pl-3">{locationButton}</div></div>}{customer && <div className="flex w-full min-w-0 items-center justify-between gap-2 border-t border-line pt-1.5 sm:hidden">{locationButton}<button type="button" onClick={() => open("support")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-muted hover:text-brand"><CircleHelp size={14} /> Help</button></div>}{
     /* Desktop actions */
-  }<div className="hidden items-center gap-2 sm:flex">{customer && <button type="button" onClick={() => go("Saved")} className={iconButton} aria-label="Saved farms"><Heart size={20} />{savedFarms.length > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand" />}</button>}<button
+  }<div className="hidden shrink-0 items-center gap-2 sm:flex">{customer && <button type="button" onClick={() => go("Saved")} className={iconButton} aria-label="Saved farms"><Heart size={20} />{savedFarms.length > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand" />}</button>}<button
     type="button"
     onClick={() => viewer ? go("Profile", true) : signIn()}
     aria-label={viewer ? "Profile" : "Sign in"}
     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-3.5 text-sm font-extrabold text-forest hover:bg-mint"
-  ><UserRound size={17} />{viewer ? viewer.name.split(" ")[0] : "Sign in"}</button></div></div>{
+  ><UserRound size={17} /><span className="max-w-[110px] truncate">{viewer ? viewer.name.split(" ")[0] : "Sign in"}</span></button></div></div>{
     /* Desktop navigation bar */
-  }<div className="hidden border-t border-line lg:block"><div className={`${wrap} flex min-h-[50px] items-center justify-between gap-3`}><nav className="flex items-center gap-7" aria-label="Main navigation">{(isHost ? ["Dashboard", "Farms", "Bookings"] : ["Home", "Visit Farms", "Farm Stays"]).map((item) => {
+  }<div className="hidden border-t border-line lg:block"><div className={`${wrap} flex min-h-[50px] items-center justify-between gap-3`}><nav className="flex items-center gap-7" aria-label="Main navigation">{(isHost ? ["Dashboard", "Farms", "Bookings"] : ["Home", "Farm Visits", "Farm Stays"]).map((item) => {
     const Icon = tabIcons[item];
-    const isNavActive = tab === item || tab === "Farm" && item === "Visit Farms" || tab === "Stay" && item === "Farm Stays";
+    const isNavActive = tab === item || tab === "Farm" && item === "Farm Visits" || tab === "Stay" && item === "Farm Stays";
     return <button
       key={item}
       type="button"
@@ -510,7 +590,7 @@ export default function Marketplace({
   ><CalendarDays size={17} />
                     Bookings
                   </button></>}</nav><div className="flex items-center gap-3"><button type="button" onClick={() => open("support")} className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-brand"><CircleHelp size={16} /> Need help?
-              </button><button type="button" className={iconButton} onClick={() => open("notifications")} aria-label="Booking updates"><Bell size={19} /></button></div></div></div></header><main className={`${wrap} min-h-[60vh] ${tab === "Home" || tab === "Visit Farms" || tab === "Farm Stays" || tab === "Hubs" || tab === "Farm" || tab === "Stay" || showBackBar ? "pt-4 sm:pt-6" : "pt-7 sm:pt-10"} pb-12`}>
+              </button><button type="button" className={iconButton} onClick={() => open("notifications")} aria-label="Booking updates"><Bell size={19} /></button></div></div></div></header><main className={`${wrap} min-h-[60vh] ${tab === "Home" || tab === "Farm Visits" || tab === "Farm Stays" || tab === "Hubs" || tab === "Farm" || tab === "Stay" || showBackBar ? "pt-4 sm:pt-6" : "pt-7 sm:pt-10"} pb-12`}>
     <div className={isHost && viewer ? "grid gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start" : ""}>
       {isHost && viewer && (
         <aside className="hidden lg:block sticky top-[132px] rounded-[24px] border border-line bg-white p-3.5 shadow-[0_6px_22px_#0b3b1e08]">
@@ -578,19 +658,13 @@ export default function Marketplace({
     viewer ? <OwnerProfilePanel embedded controlledTab={ownerTab} onControlledTabChange={setOwnerTab} /> : <FarmLoader label="Loading farmforus..." compact />
   }</>}{
     /* HOME */
-  }{tab === "Home" && customer && <><section aria-labelledby="hero-title" className="relative isolate flex min-h-[365px] items-center overflow-hidden rounded-[24px] bg-[#143829] sm:min-h-[380px]"><Photo src="/farmforus/farm-visit.webp" alt="Palm-lined path through a lush Indian farm" sizes="100vw" eager /><div className="absolute inset-0 bg-gradient-to-r from-[#062a20]/95 via-[#082b20]/[0.72] to-[#081f17]/15 sm:from-[#08281f]/[0.88] sm:via-[#08271c]/35 sm:to-transparent" /><div className="relative max-w-[650px] px-5 py-8 sm:px-12"><div className="inline-flex items-center gap-2 rounded-full border border-[#b3eec3]/45 bg-[#123d2a]/90 px-3 py-1.5 text-xs font-extrabold tracking-[.13em] text-[#cef5d8] uppercase"><Leaf size={13} /> Agritourism &amp; Countryside Stays
-                </div><h1 id="hero-title" className="mt-4 font-display text-[clamp(2.4rem,5.4vw,4.5rem)] leading-[1.0] font-bold tracking-[-.05em] text-white">
-                  Visit Real Farms.<br /><span className="text-[#a9efae]">Stay in Nature.</span></h1><p className="mt-3.5 max-w-[420px] text-sm leading-relaxed font-medium text-[#f2fbf3] sm:text-base">
-                  Book guided farm tours, orchard walks, and peaceful overnight stays directly with verified local farm hosts.
-                </p><div className="mt-6 flex flex-wrap gap-2.5"><button type="button" onClick={() => go("Visit Farms")} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#a9efae] px-5 py-2.5 text-sm font-extrabold text-[#123625] hover:bg-white"><Sprout size={17} /> Visit Farms
-                  </button><button type="button" onClick={() => go("Farm Stays")} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/65 bg-[#102c21]/80 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-forest"><BedDouble size={17} /> Farm Stays
-                  </button></div></div></section>{
+  }{tab === "Home" && customer && <><HomeHero onVisitFarms={() => go("Farm Visits")} onFarmStays={() => go("Farm Stays")} />{
     /* Two core experience cards */
   }<section className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5"><button
     type="button"
-    onClick={() => go("Visit Farms")}
+    onClick={() => go("Farm Visits")}
     className="group flex items-center gap-4 rounded-[22px] border border-line bg-mint/50 p-5 text-left transition hover:border-brand hover:bg-mint"
-  ><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-sm"><Trees size={26} /></span><span className="min-w-0 flex-1"><strong className="block font-display text-2xl font-bold text-forest">Visit Farms</strong><span className="mt-0.5 block text-sm text-muted">Free &amp; paid day tours, fruit picking &amp; activities</span></span><ArrowRight size={20} className="shrink-0 text-brand transition-transform group-hover:translate-x-1" /></button><button
+  ><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-sm"><Trees size={26} /></span><span className="min-w-0 flex-1"><strong className="block font-display text-2xl font-bold text-forest">Farm Visits</strong><span className="mt-0.5 block text-sm text-muted">Free &amp; paid day tours, fruit picking &amp; activities</span></span><ArrowRight size={20} className="shrink-0 text-brand transition-transform group-hover:translate-x-1" /></button><button
     type="button"
     onClick={() => go("Farm Stays")}
     className="group flex items-center gap-4 rounded-[22px] border border-line bg-[#f4f8f5] p-5 text-left transition hover:border-brand hover:bg-mint"
@@ -605,8 +679,8 @@ export default function Marketplace({
     const Symbol = Icon;
     return <div key={String(title)} className={`flex items-center gap-2.5 px-3 py-3 sm:px-5 sm:py-3.5 ${i % 2 ? "border-l border-line" : ""} ${i > 1 ? "border-t border-line lg:border-t-0" : ""} ${i === 2 ? "lg:border-l" : ""}`}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-mint text-brand"><Symbol size={18} /></span><div className="min-w-0"><strong className="block truncate text-sm leading-tight font-extrabold text-forest">{String(title)}</strong><span className="mt-0.5 hidden truncate text-xs text-muted sm:block">{String(label)}</span></div></div>;
   })}</div>{
-    /* 1. VISIT FARMS */
-  }<section className="mt-8 sm:mt-10"><Heading kicker="Day trips & tours" title="Visit Farms" text="Explore orchards, meet livestock, and spend the day outdoors." action="View all" onAction={() => go("Visit Farms")} />{loading ? <FarmLoader label="Loading fresh farms..." compact /> : data.farms.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.farms.slice(0, 4).map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openFarm(farm.id, false)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Sprout} title="No farms listed yet" text="Check back soon for new farm visits." />}</section>{
+    /* 1. FARM VISITS */
+  }<section className="mt-8 sm:mt-10"><Heading kicker="Day trips & tours" title="Farm Visits" text="Explore orchards, meet livestock, and spend the day outdoors." action="View all" onAction={() => go("Farm Visits")} />{loading ? <FarmLoader label="Loading fresh farms..." compact /> : data.farms.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.farms.slice(0, 4).map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openFarm(farm.id, false)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Sprout} title="No farms listed yet" text="Check back soon for new farm visits." />}</section>{
     /* 2. FARM STAYS */
   }{stayFarms.length > 0 && <section className="mt-9 sm:mt-12"><Heading kicker="Overnight escapes" title="Farm Stays" text="Wake up to fresh air in rooms, eco tents, mud huts, and treehouses." action="View all" onAction={() => go("Farm Stays")} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{stayFarms.slice(0, 3).map((farm) => <FarmStayCard key={farm.id} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openStay(farm.id)} onToggleSave={() => toggleSaved(farm.id)} />)}</div></section>}{
     /* 3. LOCAL HUBS & FARM CENTERS */
@@ -622,21 +696,28 @@ export default function Marketplace({
     hub={activeHub}
     backLabel={backTarget.tab === "Hubs" ? "All Hubs" : backTarget.tab}
     onBack={goBack}
-    onVisitFarms={() => go("Visit Farms")}
+    onVisitFarms={() => go("Farm Visits")}
   />}{
-    /* VISIT FARMS TAB */
-  }{tab === "Visit Farms" && <><VisitFarmsHero /><Heading kicker="Day trips & tours" title={query ? `Farms for \u201C${search.trim()}\u201D` : "Visit Farms"} text="Free and paid farm visits, orchards, and guided experiences." action="Farm Stays" onAction={() => go("Farm Stays")} /><div className="mb-4 min-w-0"><Pills items={visitFilters} selected={visitFilter} select={setVisitFilter} /></div><div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-muted">{filteredVisits.length} farm{filteredVisits.length !== 1 ? "s" : ""}{localOnly ? ` in ${area}` : ""}</p><button
+    /* SEARCH RESULTS TAB */
+  }{tab === "Search" && <><Heading kicker="Global search" title={query ? `Results for \u201C${search.trim()}\u201D` : "Search farmforus"} text={query ? `${totalSearchMatches} match${totalSearchMatches !== 1 ? "es" : ""} across farms, stays, produce hubs, and products.` : "Search by farm name, product, stay type, visit, or produce hub name."} />{!query ? <Empty icon={Search} title="Start typing to search" text="Find farm visits, overnight stays, produce hubs, or fresh farm products." action="Browse Farm Visits" onAction={() => go("Farm Visits")} /> : totalSearchMatches === 0 ? <Empty icon={Search} title="No matching results" text={`We couldn\u2019t find anything matching \u201C${search.trim()}\u201D. Try another keyword.`} action="Clear search" onAction={() => { setSearch(""); go("Home", true); }} /> : <div className="grid gap-10">{searchFarmMatches.length > 0 && <section><Heading kicker="Farms & Visits" title={`Farm Visits (${searchFarmMatches.length})`} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{searchFarmMatches.map((farm) => <FarmVisitCard key={`srf-${farm.id}`} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openFarm(farm.id, false)} onToggleSave={() => toggleSaved(farm.id)} />)}</div></section>}{searchStayMatches.length > 0 && <section><Heading kicker="Overnight escapes" title={`Farm Stays (${searchStayMatches.length})`} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{searchStayMatches.map(({ farm, stay }) => <article key={`srs-${farm.id}-${stay.id}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><button type="button" onClick={() => openStay(farm.id)} aria-label={`View ${stay.name} at ${farm.name}`} className="absolute inset-0"><Photo src={stay.image || farm.image} alt={stay.name} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 33vw" /></button><span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-forest px-2.5 py-1 text-[11px] font-extrabold text-white shadow-sm"><BedDouble size={12} /> Stay</span></div><div className="flex flex-1 flex-col p-4"><button type="button" onClick={() => openStay(farm.id)} className="block text-left font-display text-lg font-semibold text-ink hover:text-brand">{stay.name}</button><p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><MapPin size={14} className="shrink-0 text-brand" /><span className="truncate">{farm.name} · {farm.area}</span></p>{stay.description && <p className="mt-2 line-clamp-2 text-xs text-muted">{stay.description}</p>}<div className="mt-auto pt-3 flex items-center justify-between gap-2">{stay.pricePerNight ? <span className="font-display text-lg font-bold text-forest">{money(stay.pricePerNight)}<span className="ml-1 text-xs font-semibold text-muted">/ night</span></span> : <span className="text-xs font-semibold text-muted">Check rates</span>}<button type="button" onClick={() => openStay(farm.id)} className={outline}>View Stay</button></div></div></article>)}</div></section>}{searchHubMatches.length > 0 && <section><Heading kicker="Community network" title={`Produce Hubs (${searchHubMatches.length})`} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{searchHubMatches.map((hub) => <article key={`srh-${hub.id}`} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-[#D5E5CE] bg-[#FAFBF7] transition-shadow hover:shadow-md"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-[#E4EFE0]"><button type="button" onClick={() => openHub(hub.id)} aria-label={`View ${hub.name}`} className="absolute inset-0"><Photo src={hub.image} alt={hub.name} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /></button><span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#FAFBF7]/95 px-2.5 py-1 text-[11px] font-extrabold text-[#0B3B1E] shadow-sm"><Building2 size={12} className="text-[#147A3E]" /> Produce Hub</span></div><div className="flex flex-1 flex-col p-4"><button type="button" onClick={() => openHub(hub.id)} className="block text-left font-display text-lg font-semibold text-[#0B3B1E] hover:text-[#147A3E]">{hub.name}</button><p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><MapPin size={14} className="shrink-0 text-[#147A3E]" /><span className="truncate">{hub.location}</span></p><p className="mt-2 line-clamp-2 text-xs text-muted">{hub.description}</p><div className="mt-auto pt-3"><button type="button" onClick={() => openHub(hub.id)} className={`${primary} w-full`}>View Hub <ArrowRight size={15} /></button></div></div></article>)}</div></section>}{searchProductMatches.length > 0 && <section><Heading kicker="Fresh produce" title={`Products (${searchProductMatches.length})`} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{searchProductMatches.map((prod) => <article key={`srp-${prod.id}`} className="flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white"><div className="relative aspect-[1.45] w-full shrink-0 overflow-hidden bg-field"><Photo src={prod.image} alt={prod.name} sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" /><span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-forest shadow-sm"><Package size={12} className="text-brand" /> {prod.category || "Produce"}</span></div><div className="flex flex-1 flex-col p-4"><strong className="font-display text-lg font-semibold text-ink">{prod.name}</strong><p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-muted"><Store size={13} className="shrink-0 text-brand" /><span className="truncate">{prod.farm}{prod.area ? ` · ${prod.area}` : ""}</span></p>{prod.description && <p className="mt-2 line-clamp-2 text-xs text-muted">{prod.description}</p>}<div className="mt-auto pt-3 flex items-baseline justify-between gap-2"><span className="font-display text-xl font-bold text-forest">{money(prod.price)}</span><span className="text-xs font-semibold text-muted">/ {prod.unit || "kg"}</span></div></div></article>)}</div></section>}</div>}</>}{
+    /* FARM VISITS TAB */
+  }{tab === "Farm Visits" && <><VisitFarmsHero /><Heading kicker="Day trips & tours" title={query ? `Farms for \u201C${search.trim()}\u201D` : "Farm Visits"} text="Free and paid farm visits, orchards, and guided experiences." action="Farm Stays" onAction={() => go("Farm Stays")} /><div className="mb-4 min-w-0"><Pills items={dynamicVisitFilters} selected={dynamicVisitFilters.includes(visitFilter) ? visitFilter : "All"} select={setVisitFilter} /></div><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-muted">{filteredVisits.length} farm{filteredVisits.length !== 1 ? "s" : ""}{openOnly ? " open" : ""}{localOnly ? ` in ${area}` : ""}</p><div className="flex items-center gap-2"><button
+    type="button"
+    aria-pressed={openOnly}
+    onClick={() => setOpenOnly((prev) => !prev)}
+    className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-extrabold ${openOnly ? "border-brand bg-mint text-forest" : "border-line bg-white text-forest hover:bg-field"}`}
+  ><span className={`size-2 rounded-full ${openOnly ? "bg-[#059669]" : "bg-muted"}`} /> {openOnly ? "Open farms only" : "Showing all"}</button><button
     type="button"
     aria-pressed={localOnly}
     onClick={() => setLocalOnly((prev) => !prev)}
     className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-extrabold ${localOnly ? "border-brand bg-mint text-forest" : "border-line bg-white text-forest hover:bg-field"}`}
-  ><MapPin size={14} className="text-brand" /> {localOnly ? area : "All locations"}</button></div>{filteredVisits.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filteredVisits.map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openFarm(farm.id, false)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Mountain} title="No matching farms" text="Try another filter, search term, or turn off the location filter." action="Show all farms" onAction={() => {
+  ><MapPin size={14} className="text-brand" /> {localOnly ? area : "All locations"}</button></div></div>{filteredVisits.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filteredVisits.map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved={savedFarms.includes(farm.id)} onOpen={() => openFarm(farm.id, false)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Mountain} title="No matching farms" text="Try another filter, search term, or turn off the location filter." action="Show all farms" onAction={() => {
     setVisitFilter("All");
     setLocalOnly(false);
     setSearch("");
   }} />}</>}{
     /* FARM STAYS TAB */
-  }{tab === "Farm Stays" && <><FarmStaysHero /><Heading kicker="Overnight countryside escapes" title="Farm Stays" text="Book peaceful stays inside real working farms." action="Visit Farms" onAction={() => go("Visit Farms")} /><div className="mb-4 min-w-0"><Pills items={stayFilters} selected={stayFilter} select={setStayFilter} /></div><div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-muted">{filteredStays.length} farm stay{filteredStays.length !== 1 ? "s" : ""}{localOnly ? ` in ${area}` : ""}</p><button
+  }{tab === "Farm Stays" && <><FarmStaysHero /><Heading kicker="Overnight countryside escapes" title="Farm Stays" text="Book peaceful stays inside real working farms." action="Farm Visits" onAction={() => go("Farm Visits")} /><div className="mb-4 min-w-0"><Pills items={dynamicStayFilters} selected={dynamicStayFilters.includes(stayFilter) ? stayFilter : "All"} select={setStayFilter} /></div><div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm font-semibold text-muted">{filteredStays.length} farm stay{filteredStays.length !== 1 ? "s" : ""}{localOnly ? ` in ${area}` : ""}</p><button
     type="button"
     aria-pressed={localOnly}
     onClick={() => setLocalOnly((prev) => !prev)}
@@ -662,7 +743,7 @@ export default function Marketplace({
     onSignIn={() => signIn()}
     onBook={(date, guests) => save({ action: "book", id: activeFarm.id, date, guests }, isFreeFarm(activeFarm) ? "Free visit booked!" : "Farm visit booked!")}
     onSelectFarm={openFarm}
-    onViewAllFarms={() => go("Visit Farms")}
+    onViewAllFarms={() => go("Farm Visits")}
   />}{
     /* DEDICATED FARM STAY DETAIL PAGE */
   }{tab === "Stay" && activeStayFarm && <FarmStayDetail
@@ -682,7 +763,7 @@ export default function Marketplace({
     onViewAllStays={() => go("Farm Stays")}
   />}{
     /* SAVED FARMS */
-  }{tab === "Saved" && <><Heading title="Saved farms" text="Your favorite farm visits and overnight stays." />{data.farms.some((f) => savedFarms.includes(f.id)) ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.farms.filter((f) => savedFarms.includes(f.id)).map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved onOpen={() => openFarm(farm.id)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Heart} title="No saved farms yet" text="Tap the heart on any farm visit or stay to save it here." action="Explore Visit Farms" onAction={() => go("Visit Farms")} />}</>}{
+  }{tab === "Saved" && <><Heading title="Saved farms" text="Your favorite farm visits and overnight stays." />{data.farms.some((f) => savedFarms.includes(f.id)) ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.farms.filter((f) => savedFarms.includes(f.id)).map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved onOpen={() => openFarm(farm.id)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Heart} title="No saved farms yet" text="Tap the heart on any farm visit or stay to save it here." action="Explore Farm Visits" onAction={() => go("Farm Visits")} />}</>}{
     /* BOOKINGS */
   }{tab === "Bookings" && <><Heading title={isHost ? "Guest bookings" : "My bookings"} text="Manage your farm visits and overnight stay requests." action="Refresh" onAction={() => void reload()} />{viewer ? renderBookings() : <Empty icon={CalendarDays} title="Sign in to see your bookings" text="Your farm visit and stay requests are linked to your account." action="Sign in" onAction={() => signIn()} />}</>}{
   }{tab === "OwnerPanel" && viewer && isHost && <OwnerProfilePanel embedded controlledTab={ownerTab} onControlledTabChange={setOwnerTab} />}{
@@ -712,22 +793,23 @@ export default function Marketplace({
     onSaveProfile={(name, address) => save({ action: "profile", name, address }, "Profile saved")}
     onSaveApplication={(application) => save({ action: "application", application }, "Application saved")}
     onLogout={() => void save({ action: "logout" }, "Signed out", () => onAuth ? onAuth("customer", "login", true) : go("Home", true))}
-  />}{error && !modal && <p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-sm font-bold text-[#863817]">{error}</p>}</div></div></main><footer className="border-t border-line bg-field"><div className={`${wrap} flex flex-wrap items-center justify-between gap-4 py-7`}><button type="button" onClick={() => go(homeTab, true)} aria-label="farmforus home"><Logo /></button><p className="text-sm text-muted">Visit Farms → Stay in Nature → Connect With Growers</p><button type="button" className={outline} onClick={() => open("partners")}>List your farm <ArrowUpRight size={16} /></button></div></footer>{
+  />}{error && !modal && <p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-sm font-bold text-[#863817]">{error}</p>}</div></div></main><footer className="border-t border-line bg-field"><div className={`${wrap} flex flex-wrap items-center justify-between gap-4 py-7`}><button type="button" onClick={() => go(homeTab, true)} aria-label="farmforus home"><Logo /></button><p className="text-sm text-muted">Farm Visits → Stay in Nature → Connect With Growers</p><button type="button" className={outline} onClick={() => open("partners")}>List your farm <ArrowUpRight size={16} /></button></div></footer>{
     /* Mobile bottom navigation */
   }<nav
     aria-label={`${isHost ? "Owner" : "Customer"} navigation`}
-    className={`fixed inset-x-0 bottom-0 z-20 grid border-t border-line bg-white px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] shadow-[0_-3px_20px_#122b1710] lg:hidden ${isHost ? "grid-cols-4" : "grid-cols-5"}`}
+    className={`fixed inset-x-0 bottom-0 z-20 grid border-t border-line bg-white px-0.5 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] shadow-[0_-3px_20px_#122b1710] lg:hidden ${isHost ? "grid-cols-4" : "grid-cols-5"}`}
   >{navItems.map((item) => {
     const Icon = tabIcons[item];
-    const isActive = tab === item || tab === "Farm" && item === "Visit Farms" || tab === "Stay" && item === "Farm Stays";
+    const isActive = tab === item || tab === "Farm" && item === "Farm Visits" || tab === "Stay" && item === "Farm Stays";
     return <button
       key={item}
       type="button"
       aria-current={isActive ? "page" : void 0}
       onClick={() => go(item, true)}
-      className={`relative flex min-h-[59px] flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-extrabold ${isActive ? "text-brand" : "text-muted"}`}
-    ><span className={`relative grid h-7 min-w-10 place-items-center rounded-full ${isActive ? "bg-mint" : ""}`}><Icon size={19} /></span><span className="truncate">{item}</span></button>;
+      className={`relative flex min-h-[59px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[10px] font-extrabold sm:text-[11px] ${isActive ? "text-brand" : "text-muted"}`}
+    ><span className={`relative grid h-7 min-w-9 place-items-center rounded-full sm:min-w-10 ${isActive ? "bg-mint" : ""}`}><Icon size={18} /></span><span className="max-w-full truncate">{item}</span></button>;
   })}</nav>{notice && <div role="status" className="fixed right-4 bottom-[82px] z-30 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white shadow-lg lg:bottom-5"><Check size={17} /> {notice}</div>}{
+  }{selectedBooking && <Dialog title="Booking & Customer Details" close={() => setSelectedBooking(null)}><div className="grid gap-4"><div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-field p-4"><div className="min-w-0"><p className="text-[11px] font-extrabold tracking-wide text-brand uppercase">Farm</p><h3 className="truncate font-display text-xl font-bold text-forest">{selectedBooking.farmName || selectedBooking.name}</h3><p className="mt-0.5 text-xs font-semibold text-muted">Ref: {selectedBooking.id}</p></div>{selectedBooking.state !== "Confirmed" && <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${bookingStatusClass(selectedBooking.state)}`}>{selectedBooking.state}</span>}</div><div className="rounded-2xl border border-line bg-white p-4 space-y-3"><p className="text-[11px] font-extrabold tracking-wide text-muted uppercase">Customer Details</p><div className="flex items-center gap-3">{selectedBooking.customerImage ? <img src={selectedBooking.customerImage} alt={selectedBooking.customerName || "Customer"} className="size-12 shrink-0 rounded-full object-cover border border-line" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mint font-display text-sm font-extrabold text-forest">{String(selectedBooking.customerName || "CU").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "CU"}</span>}<div className="min-w-0 flex-1"><strong className="block truncate font-display text-base font-bold text-ink">{selectedBooking.customerName || "Customer"}</strong>{selectedBooking.customerEmail && <a href={`mailto:${selectedBooking.customerEmail}`} className="block truncate text-xs font-bold text-brand hover:underline">{selectedBooking.customerEmail}</a>}</div></div><div className="grid gap-1.5 border-t border-line pt-2.5 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-muted font-semibold">Phone</span>{selectedBooking.customerPhone ? <a href={`tel:${selectedBooking.customerPhone}`} className="font-bold text-brand hover:underline">{selectedBooking.customerPhone}</a> : <span className="text-xs font-semibold text-muted">Not provided</span>}</div></div></div><div className="grid grid-cols-2 gap-2.5 text-sm"><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Visit Date</p><p className="mt-0.5 font-extrabold text-ink">{asDate(selectedBooking.date)}</p></div><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Guests</p><p className="mt-0.5 font-extrabold text-forest">{selectedBooking.guests} Member{selectedBooking.guests !== 1 ? "s" : ""}</p></div>{selectedBooking.timeSlot && <div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Time Slot</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.timeSlot}</p></div>}<div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Stay Option</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.includeStay || selectedBooking.accommodationTitle ? (selectedBooking.accommodationTitle || "Overnight Stay") : "Day Visit Only"}</p></div></div><div className="flex items-center justify-between rounded-2xl bg-mint/60 px-4 py-3 text-sm"><div><p className="text-[10px] font-extrabold text-forest uppercase">Payment</p><p className="text-xs font-semibold text-muted">{selectedBooking.paymentMethod || (selectedBooking.totalAmount > 0 ? "Paid Online" : "Free Entry")}</p></div><strong className="font-display text-xl font-bold text-forest">{selectedBooking.totalAmount > 0 ? money(selectedBooking.totalAmount) : "₹0 (Free)"}</strong></div>{selectedBooking.notes && <div className="rounded-xl border border-line bg-white p-3 text-xs"><p className="font-extrabold text-muted uppercase mb-1">Special Requests / Notes</p><p className="text-ink leading-relaxed">{selectedBooking.notes}</p></div>}{selectedBooking.state === "Requested" && <button type="button" disabled={busy} className={`${outline} w-full`} onClick={() => { void save({ action: "booking-state", id: selectedBooking.id, state: customer ? "Cancelled" : "Declined" }, "Booking updated"); setSelectedBooking(null); }}>{customer ? "Cancel request" : "Decline request"}</button>}<button type="button" className={`${primary} w-full`} onClick={() => setSelectedBooking(null)}>Close</button></div></Dialog>}{
     /* Slide-in side navigation drawer */
   }<SideDrawer
     id="side-nav-drawer"
@@ -746,7 +828,7 @@ export default function Marketplace({
   }}>Sign in</button><button type="button" className={outline} onClick={() => {
     setDrawerOpen(false);
     signIn("customer", "signup");
-  }}>Sign up</button></div>}<nav aria-label="Sidebar navigation" className="grid gap-1"><p className="px-2.5 pb-1 text-xs font-extrabold tracking-[.14em] text-muted uppercase">Explore</p>{(isHost ? ["Dashboard", "Farms", "Bookings", "Farm Stays", "Profile"] : ["Home", "Visit Farms", "Farm Stays", "Bookings", "Saved", "Profile"]).map((item) => {
+  }}>Sign up</button></div>}<nav aria-label="Sidebar navigation" className="grid gap-1"><p className="px-2.5 pb-1 text-xs font-extrabold tracking-[.14em] text-muted uppercase">Explore</p>{(isHost ? ["Dashboard", "Farms", "Bookings", "Farm Stays", "Profile"] : ["Home", "Farm Visits", "Farm Stays", "Bookings", "Saved", "Profile"]).map((item) => {
     const Icon = tabIcons[item];
     const isActive = tab === item;
     return <button
@@ -804,7 +886,7 @@ export default function Marketplace({
       setModal(null);
       setNotice(`Location set to ${place}`);
     }}
-  >{place === area && <Check size={15} />}{place}</button>)}</div></>}{modal === "partners" && <div className="grid gap-3"><p className="text-sm leading-relaxed text-muted">Share your working farm, orchards, or countryside stays with guests across India.</p><button type="button" className={primary} onClick={() => viewer ? go("Farms") : signIn("vendor", "signup")}><Store size={18} /> Join as a Farm Host</button><button type="button" className={outline} onClick={() => go("Visit Farms")}><Sprout size={18} /> Browse Visit Farms</button><button type="button" className={outline} onClick={() => go("Farm Stays")}><BedDouble size={18} /> Browse Farm Stays</button><button type="button" className={outline} onClick={() => open("support")}><CircleHelp size={18} /> Help &amp; support</button></div>}{modal === "auth" && <form className="grid gap-4" onSubmit={(e) => submit(e, (fields) => void save({ action: authMode, role: signupRole, email: fields.get("email"), password: fields.get("password"), name: fields.get("name") }, authMode === "login" ? "Signed in" : "Account created", () => go("Profile", true)))}>{authMode === "signup" && <><SelectField label="Account type" compact options={[{ value: "customer", label: "Customer" }, { value: "farm_owner", label: "Farm Owner" }, { value: "hub_owner", label: "Produce Hub Owner" }]} value={signupRole} onChange={(v) => setSignupRole(v)} /><Field label="Full name"><input className={input} name="name" autoComplete="name" required maxLength={80} /></Field></>}<Field label="Email"><input className={input} type="email" name="email" autoComplete="email" maxLength={254} required /></Field><Field label="Password"><input className={input} type="password" name="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={demoMode ? 1 : authMode === "signup" ? 10 : void 0} maxLength={128} required /></Field><button type="submit" className={primary} disabled={busy}>{busy ? "Please wait\u2026" : authMode === "login" ? "Sign in" : "Create account"}</button><button type="button" className={outline} onClick={() => {
+  >{place === area && <Check size={15} />}{place}</button>)}</div></>}{modal === "partners" && <div className="grid gap-3"><p className="text-sm leading-relaxed text-muted">Share your working farm, orchards, or countryside stays with guests across India.</p><button type="button" className={primary} onClick={() => viewer ? go("Farms") : signIn("vendor", "signup")}><Store size={18} /> Join as a Farm Host</button><button type="button" className={outline} onClick={() => go("Farm Visits")}><Sprout size={18} /> Browse Farm Visits</button><button type="button" className={outline} onClick={() => go("Farm Stays")}><BedDouble size={18} /> Browse Farm Stays</button><button type="button" className={outline} onClick={() => open("support")}><CircleHelp size={18} /> Help &amp; support</button></div>}{modal === "auth" && <form className="grid gap-4" onSubmit={(e) => submit(e, (fields) => void save({ action: authMode, role: signupRole, email: fields.get("email"), password: fields.get("password"), name: fields.get("name") }, authMode === "login" ? "Signed in" : "Account created", () => go("Profile", true)))}>{authMode === "signup" && <><SelectField label="Account type" compact options={[{ value: "customer", label: "Customer" }, { value: "farm_owner", label: "Farm Owner" }, { value: "hub_owner", label: "Produce Hub Owner" }]} value={signupRole} onChange={(v) => setSignupRole(v)} /><Field label="Full name"><input className={input} name="name" autoComplete="name" required maxLength={80} /></Field></>}<Field label="Email"><input className={input} type="email" name="email" autoComplete="email" maxLength={254} required /></Field><Field label="Password"><input className={input} type="password" name="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={demoMode ? 1 : authMode === "signup" ? 10 : void 0} maxLength={128} required /></Field><button type="submit" className={primary} disabled={busy}>{busy ? "Please wait\u2026" : authMode === "login" ? "Sign in" : "Create account"}</button><button type="button" className={outline} onClick={() => {
     setError("");
     setAuthMode(authMode === "login" ? "signup" : "login");
   }}>{authMode === "login" ? "Create a new account" : "Already registered? Sign in"}</button></form>}{modal === "edit-farm" && <FarmForm

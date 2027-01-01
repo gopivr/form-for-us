@@ -141,7 +141,7 @@ export default function FarmDetail({
   const stayTotalSlots = stays.reduce((sum, s) => sum + (s.totalSlots ?? 1), 0);
   const stayAvailableSlots = stays.reduce((sum, s) => sum + (s.availableSlots ?? (s.available ? 1 : 0)), 0);
   const showcaseProducts = farm.showcaseProducts ?? [];
-  const activities = farm.activities ?? [];
+  const activities = Array.from(new Set([...(farm.activities ?? []), ...(farm.includedActivities ?? []), ...(farm.kidsActivities ?? [])].filter(Boolean)));
   const includedActivities = farm.includedActivities ?? [];
   const timeSlots = farm.timeSlots ?? ["9:00 AM", "11:30 AM", "2:00 PM"];
   const [localReviews, setLocalReviews] = useState(farm.reviews ?? []);
@@ -158,12 +158,14 @@ export default function FarmDetail({
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [lightboxPool, setLightboxPool] = useState([]);
   const [selectedStay, setSelectedStay] = useState(null);
+  const [selectedStayPhotoIdx, setSelectedStayPhotoIdx] = useState(0);
   const [activeStayIndex, setActiveStayIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState("");
   const [reviewName, setReviewName] = useState(viewer?.name ?? "");
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [closedDialogOpen, setClosedDialogOpen] = useState(false);
   const [bookingStep, setBookingStep] = useState("select");
   const [visitDate, setVisitDate] = useState("");
   const [timeSlot, setTimeSlot] = useState(timeSlots[0] ?? "9:00 AM");
@@ -184,6 +186,11 @@ export default function FarmDetail({
     setLightboxIndex(index);
   };
   const openBookingFlow = () => {
+    if (!isFarmOpen) {
+      setBookingOpen(false);
+      setClosedDialogOpen(true);
+      return;
+    }
     if (!viewer) {
       onSignIn();
       return;
@@ -202,6 +209,11 @@ export default function FarmDetail({
   const directionsUrl = farm.coordinates ? `https://www.google.com/maps/dir/?api=1&destination=${farm.coordinates.lat},${farm.coordinates.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(farm.address ?? `${farm.name}, ${farm.area}`)}`;
   const mapEmbedUrl = farm.coordinates ? `https://maps.google.com/maps?q=${farm.coordinates.lat},${farm.coordinates.lng}&z=15&output=embed` : `https://maps.google.com/maps?q=${encodeURIComponent(farm.address ?? `${farm.name}, ${farm.area}`)}&z=14&output=embed`;
   const confirmBooking = async () => {
+    if (!isFarmOpen) {
+      setBookingOpen(false);
+      setClosedDialogOpen(true);
+      return;
+    }
     setBookingError("");
     if (!visitDate) {
       setBookingError("Please select a visit date.");
@@ -301,6 +313,17 @@ export default function FarmDetail({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [lightboxIndex, lightboxPool.length]);
   const fullAddress = farm.address ?? `${farm.area}, India`;
+  const isFarmOpen = farm.isOpen !== false;
+  const formatTime12h = (val) => {
+    if (!val || typeof val !== "string") return "";
+    const m = val.match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return val;
+    const h = Number(m[1]);
+    const suffix = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${m[2]} ${suffix}`;
+  };
+  const displayTimings = farm.visitTimings || `${formatTime12h(farm.openingTime) || "8:00 AM"} – ${formatTime12h(farm.closingTime) || "5:00 PM"}`;
   return <div className="animate-farm-fade pb-28 lg:pb-24">{
     /* Top back navigation */
   }<div className="mb-3 flex items-center justify-between gap-2 sm:mb-4"><button
@@ -319,7 +342,7 @@ export default function FarmDetail({
     /* Looping horizontal scroll track */
   }<div
     ref={heroScrollerRef}
-    className="flex aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:aspect-[16/9] [&::-webkit-scrollbar]:hidden"
+    className="flex h-[180px] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:h-[220px] md:h-[250px] lg:h-[280px] xl:h-[300px] [&::-webkit-scrollbar]:hidden"
   >{galleryItems.map((item, index) => <button
     key={`${item.src}-hero-${index}`}
     type="button"
@@ -335,7 +358,9 @@ export default function FarmDetail({
     /* Top badges */
   }<div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2 sm:top-4 sm:left-4"><span
     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold shadow-sm ${isFree ? "bg-[#059669] text-white" : "bg-[#fef3c7] text-[#92400e]"}`}
-  ><Ticket size={13} /> {isFree ? "FREE ENTRY" : "PAID ENTRY"}</span>{farm.verified && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#064E3B] shadow-sm"><BadgeCheck size={14} className="text-[#059669]" /> Verified Agritourism Spot
+  ><Ticket size={13} /> {isFree ? "FREE ENTRY" : "PAID ENTRY"}</span><span
+    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold shadow-sm ${isFarmOpen ? "bg-[#e7f6ed] text-[#064E3B]" : "bg-[#fff0e8] text-[#9b3d18]"}`}
+  ><span className={`size-2 rounded-full ${isFarmOpen ? "bg-[#059669]" : "bg-[#dc2626]"}`} /> {isFarmOpen ? "OPEN NOW" : "CLOSED"}</span>{farm.verified && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#064E3B] shadow-sm"><BadgeCheck size={14} className="text-[#059669]" /> Verified Agritourism Spot
               </span>}</div>{
     /* Left / Right looping carousel arrows */
   }{heroCount > 1 && <><button
@@ -365,13 +390,14 @@ export default function FarmDetail({
     className="absolute right-3 bottom-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#062b1f]/75 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-[2px] hover:bg-[#062b1f] sm:right-4 sm:bottom-3.5"
   ><Camera size={14} /> {heroIndex + 1} / {galleryItems.length}</button></div><div className="grid gap-4 p-4 sm:p-6"><div><h1 className="font-display text-[clamp(1.75rem,4.5vw,2.6rem)] leading-[1.06] font-bold tracking-[-.035em] text-[#111827]">{farm.name}</h1>{farm.shortHeading && <p className="mt-1 text-sm font-semibold text-[#059669] sm:text-base">{farm.shortHeading}</p>}</div>{
     /* Meta details */
-  }<div className="grid gap-2 text-sm text-[#6B7280] sm:grid-cols-2"><p className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-[#059669]" /><span className="min-w-0 break-words">{fullAddress}</span></p><div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{farm.owner && <span className="inline-flex items-center gap-1.5"><UserRound size={15} className="text-[#059669]" /><span>Owner: <strong className="font-bold text-[#111827]">{farm.owner}</strong></span></span>}<a href="#farm-reviews" className="inline-flex items-center gap-1.5 hover:underline"><Stars rating={averageRating} size={14} /><strong className="font-extrabold text-[#111827]">{reviewCount > 0 ? averageRating.toFixed(1) : "New"}</strong><span>({reviewCount} Review{reviewCount !== 1 ? "s" : ""})</span></a>{typeof farm.acres === "number" && farm.acres > 0 && <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><LandPlot size={15} className="shrink-0 text-[#059669]" /><span><strong className="font-bold text-[#111827]">{farm.acres}</strong> {farm.acres === 1 ? "Acre" : "Acres"}</span></span>}</div></div>{
+  }<div className="grid gap-2 text-sm text-[#6B7280] sm:grid-cols-2"><p className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-[#059669]" /><span className="min-w-0 break-words">{fullAddress}</span></p><div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{farm.owner && <span className="inline-flex items-center gap-1.5"><UserRound size={15} className="text-[#059669]" /><span>Owner: <strong className="font-bold text-[#111827]">{farm.owner}</strong></span></span>}<a href="#farm-reviews" className="inline-flex items-center gap-1.5 hover:underline"><Stars rating={averageRating} size={14} /><strong className="font-extrabold text-[#111827]">{reviewCount > 0 ? averageRating.toFixed(1) : "New"}</strong><span>({reviewCount} Review{reviewCount !== 1 ? "s" : ""})</span></a>{typeof farm.acres === "number" && farm.acres > 0 && <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><LandPlot size={15} className="shrink-0 text-[#059669]" /><span><strong className="font-bold text-[#111827]">{farm.acres}</strong> {farm.acres === 1 ? "Acre" : "Acres"}</span></span>}<span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Clock size={15} className="shrink-0 text-[#059669]" /><span><strong className="font-bold text-[#111827]">{displayTimings}</strong></span></span></div></div>{
     /* 2 prominent action buttons */
   }<div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2"><button
     type="button"
     onClick={openBookingFlow}
-    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#064E3B]"
-  ><CalendarDays size={17} /> {isFree ? "Book Free Visit" : "Book Farm Visit"}</button><a
+    disabled={!isFarmOpen}
+    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
+  ><CalendarDays size={17} /> {!isFarmOpen ? "Temporarily Closed" : isFree ? "Book Free Visit" : "Book Farm Visit"}</button><a
     href={directionsUrl}
     target="_blank"
     rel="noopener noreferrer"
@@ -445,19 +471,20 @@ export default function FarmDetail({
       className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${isActive ? "bg-gradient-to-t from-[#041d15]/[0.92] via-[#041d15]/35 to-transparent" : "bg-gradient-to-t from-[#041d15]/[0.88] via-[#041d15]/[0.28] to-transparent"}`}
     />{
       /* Top availability badge (visible clearly when expanded) */
-    }<span
-      className={`absolute top-3.5 right-3.5 px-2.5 py-1 text-[11px] font-extrabold tracking-wide uppercase transition-opacity duration-300 ${stay.available ? "bg-[#059669] text-white" : "bg-white/95 text-[#374151]"} ${isActive ? "opacity-100" : "opacity-0 sm:group-hover:opacity-90"}`}
-    >{stay.totalSlots !== void 0 ? stay.available && (stay.availableSlots ?? 0) > 0 ? `${stay.availableSlots}/${stay.totalSlots} Left` : `0/${stay.totalSlots} Booked` : stay.available ? "Available" : "Booked out"}</span>{
+    }<div className={`absolute top-3.5 right-3.5 flex items-center gap-1.5 transition-opacity duration-300 ${isActive ? "opacity-100" : "opacity-0 sm:group-hover:opacity-90"}`}>{(stay.images?.length ?? 0) > 1 && <span className="inline-flex items-center gap-1 rounded-sm bg-black/55 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-[2px]"><Camera size={11} /> {stay.images.length}</span>}<span
+      className={`px-2.5 py-1 text-[11px] font-extrabold tracking-wide uppercase ${stay.available ? "bg-[#059669] text-white" : "bg-white/95 text-[#374151]"}`}
+    >{stay.totalSlots !== void 0 ? stay.available && (stay.availableSlots ?? 0) > 0 ? `${stay.availableSlots}/${stay.totalSlots} Left` : `0/${stay.totalSlots} Booked` : stay.available ? "Available" : "Booked out"}</span></div>{
       /* Bottom overlay content */
     }<div className="relative z-10 mt-auto flex w-full flex-col justify-end p-4 text-white sm:p-5"><span className="mb-1.5 inline-flex size-8 items-center justify-center bg-white/15 text-[#a9efae] backdrop-blur-[2px]"><BedDouble size={16} /></span><h3
       className={`font-display font-bold leading-snug tracking-[-.02em] transition-all duration-300 ${isActive ? "text-xl sm:text-2xl" : "text-sm sm:text-[15px]"}`}
     >{stay.name}</h3><div
       className={`overflow-hidden transition-all duration-500 ${isActive ? "mt-1.5 max-h-48 opacity-100" : "max-h-0 opacity-0"}`}
-    ><p className="max-w-lg text-xs leading-relaxed text-white/85 sm:text-sm">{stay.description}</p><div className="mt-3.5 flex flex-wrap items-center gap-3">{stay.pricePerNight !== void 0 && <p className="flex items-baseline gap-1 text-white"><strong className="font-display text-lg font-bold sm:text-xl">{money(stay.pricePerNight)}</strong><span className="text-xs text-white/80">/ night</span></p>}<button
+    ><p className="max-w-lg text-xs leading-relaxed text-white/85 sm:text-sm line-clamp-2">{stay.description}</p><div className="mt-3.5 flex flex-wrap items-center gap-3">{stay.pricePerNight !== void 0 && <p className="flex items-baseline gap-1 text-white"><strong className="font-display text-lg font-bold sm:text-xl">{money(stay.pricePerNight)}</strong><span className="text-xs text-white/80">/night</span></p>}<button
       type="button"
       disabled={!stay.available}
       onClick={(event) => {
         event.stopPropagation();
+        setSelectedStayPhotoIdx(0);
         setSelectedStay(stay);
       }}
       className="inline-flex min-h-10 items-center justify-center gap-1.5 bg-white px-4 text-xs font-extrabold text-[#064E3B] transition hover:bg-[#a9efae] disabled:cursor-not-allowed disabled:bg-white/60 disabled:text-[#374151]"
@@ -505,7 +532,7 @@ export default function FarmDetail({
   }<section className="mt-9 rounded-[24px] border border-[#E5E7EB] bg-white p-5 sm:p-6"><SectionHeading
     kicker="Plan your day"
     title="Visit Schedule & Farm Activities"
-  /><div className="grid gap-3 sm:grid-cols-3"><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><CalendarDays size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Visit Days</p><p className="text-sm font-extrabold text-[#111827]">{farm.visitDays ?? "By appointment"}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Clock size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Opening Hours</p><p className="text-sm font-extrabold text-[#111827]">{farm.openingTime ?? "8:00 AM"} – {farm.closingTime ?? "5:00 PM"}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Users size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Group Capacity</p><p className="text-sm font-extrabold text-[#111827]">Up to {farm.capacity} guests</p></div></div></div>{activities.length > 0 && <div className="mt-4"><p className="mb-2 text-xs font-extrabold tracking-[.12em] text-[#6B7280] uppercase">Farm Activities</p><div className="flex flex-wrap gap-2">{activities.map((activity) => <span key={activity} className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8FAF7] px-3.5 py-2 text-xs font-bold text-[#064E3B]"><Sparkles size={13} className="text-[#059669]" /> {activity}</span>)}</div></div>}</section>{
+  /><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><CalendarDays size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Visit Days</p><p className="text-sm font-extrabold text-[#111827]">{farm.visitDays ?? "By appointment"}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Clock size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Opening Hours</p><p className="text-sm font-extrabold text-[#111827]">{displayTimings}</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><Users size={18} /></span><div><p className="text-xs font-bold text-[#6B7280]">Group Capacity</p><p className="text-sm font-extrabold text-[#111827]">Up to {farm.capacity} guests</p></div></div><div className="flex items-center gap-3 rounded-xl bg-[#F8FAF7] p-3.5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#D1FAE5] text-[#059669]"><ShieldCheck size={18} /></span><div className="min-w-0"><p className="text-xs font-bold text-[#6B7280]">Security</p><p className="truncate text-sm font-extrabold text-[#111827]">{farm.securityAvailable ? (farm.securityTypes?.length ? farm.securityTypes.join(", ") : "Available") : "Not specified"}</p>{farm.securityDetails && <p className="truncate text-[11px] font-medium text-[#6B7280]">{farm.securityDetails}</p>}</div></div></div>{activities.length > 0 && <div className="mt-4"><p className="mb-2 text-xs font-extrabold tracking-[.12em] text-[#6B7280] uppercase">Farm Activities</p><div className="flex flex-wrap gap-2">{activities.map((activity) => <span key={activity} className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8FAF7] px-3.5 py-2 text-xs font-bold text-[#064E3B]"><Sparkles size={13} className="text-[#059669]" /> {activity}</span>)}</div></div>}</section>{
     /* FARM VISIT ENTRY & BOOKING CARD */
   }<section className="mt-9 overflow-hidden rounded-[24px] border-2 border-[#059669]/25 bg-gradient-to-br from-[#f0fdf4] via-white to-[#F8FAF7] p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><span
     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${isFree ? "bg-[#059669] text-white" : "bg-[#fef3c7] text-[#92400e]"}`}
@@ -513,10 +540,10 @@ export default function FarmDetail({
             Ticket pricing is currently unavailable for this farm. Contact the host for entry details.
           </p>}<button
     type="button"
-    disabled={!isFree && !hasPaidPricing}
+    disabled={!isFarmOpen || (!isFree && !hasPaidPricing)}
     onClick={openBookingFlow}
     className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
-  ><CalendarDays size={17} /> {isFree ? "Book Free Visit" : "Book Farm Visit"}</button></section>{
+  ><CalendarDays size={17} /> {!isFarmOpen ? "Temporarily Closed" : isFree ? "Book Free Visit" : "Book Farm Visit"}</button></section>{
     /* 10. FARM LOCATION MAP */
   }<section className="mt-9"><SectionHeading
     kicker="How to reach us"
@@ -587,10 +614,10 @@ export default function FarmDetail({
     /* STICKY BOTTOM BOOKING BAR (sits cleanly above mobile bottom nav) */
   }<div className="fixed inset-x-0 bottom-[72px] z-20 border-t border-[#E5E7EB] bg-white/95 px-4 py-3 shadow-[0_-6px_24px_#064e3b14] backdrop-blur-sm lg:bottom-0"><div className="mx-auto flex max-w-[1328px] items-center justify-between gap-3 sm:px-4 lg:px-8"><div className="min-w-0"><span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${isFree ? "bg-[#D1FAE5] text-[#064E3B]" : "bg-[#fef3c7] text-[#92400e]"}`}>{isFree ? "FREE ENTRY" : "PAID ENTRY"}</span><p className="truncate font-display text-base font-bold text-[#111827] sm:text-lg">{isFree ? "\u20B90 \xB7 Free Visit" : hasPaidPricing ? `From ${money(adultPrice)} / adult` : "Pricing unavailable"}</p></div><button
     type="button"
-    disabled={!isFree && !hasPaidPricing}
+    disabled={!isFarmOpen || (!isFree && !hasPaidPricing)}
     onClick={openBookingFlow}
-    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B] disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
-  >{isFree ? "Book Free Visit" : "Book Farm Visit"}</button></div></div>{
+    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
+  >{!isFarmOpen ? "Temporarily Closed" : isFree ? "Book Free Visit" : "Book Farm Visit"}</button></div></div>{
     /* FULL-SCREEN PHOTO LIGHTBOX (large web-friendly viewer) */
   }{lightboxIndex !== null && lightboxPool[lightboxIndex] && <ModalShell title={`${lightboxIndex + 1} / ${lightboxPool.length}`} onClose={() => setLightboxIndex(null)} dark wide><div className="relative h-[min(66dvh,640px)] w-full overflow-hidden rounded-2xl bg-black"><FarmPhoto
     src={lightboxPool[lightboxIndex].src}
@@ -616,17 +643,49 @@ export default function FarmDetail({
     aria-pressed={idx === lightboxIndex}
     className={`relative size-14 shrink-0 overflow-hidden rounded-xl border-2 transition sm:size-16 ${idx === lightboxIndex ? "border-[#10B981] opacity-100" : "border-transparent opacity-55 hover:opacity-90"}`}
   ><FarmPhoto src={photo.src} alt={photo.caption} sizes="64px" /></button>)}</div>}</ModalShell>}{
-    /* STAY DETAILS MODAL */
-  }{selectedStay && <ModalShell title={selectedStay.name} onClose={() => setSelectedStay(null)}><div className="grid gap-3.5"><div className="relative aspect-video overflow-hidden rounded-2xl bg-[#F8FAF7]"><FarmPhoto src={selectedStay.image} alt={selectedStay.name} sizes="480px" /></div><p className="text-sm leading-relaxed text-[#374151]">{selectedStay.description}</p>{selectedStay.totalSlots !== void 0 && <div className="flex items-center justify-between rounded-xl bg-[#F8FAF7] px-4 py-3 text-sm"><span className="font-semibold text-[#6B7280]">Available slots</span><strong className="font-display text-base font-bold text-[#064E3B]">{selectedStay.availableSlots ?? (selectedStay.available ? 1 : 0)}/{selectedStay.totalSlots} pending
-                </strong></div>}{selectedStay.pricePerNight !== void 0 && <div className="flex items-center justify-between rounded-xl bg-[#F8FAF7] px-4 py-3 text-sm"><span className="font-semibold text-[#6B7280]">Price per night</span><strong className="font-display text-xl font-bold text-[#064E3B]">{money(selectedStay.pricePerNight)}</strong></div>}<button
-    type="button"
-    onClick={() => {
-      setSelectedStay(null);
-      openBookingFlow();
-    }}
-    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 text-sm font-extrabold text-white hover:bg-[#064E3B]"
-  >
-              Request This Stay <ArrowRight size={17} /></button></div></ModalShell>}{
+    /* STAY DETAILS & BOOKING MODAL (wide eye-feasting gallery + full stay details) */
+  }{selectedStay && (() => {
+    const stayPhotos = Array.isArray(selectedStay.images) && selectedStay.images.length > 0 ? selectedStay.images : [selectedStay.image].filter(Boolean);
+    const safeIdx = Math.max(0, Math.min(selectedStayPhotoIdx, Math.max(0, stayPhotos.length - 1)));
+    const foodEntries = selectedStay.providesLocalFood && selectedStay.localFoodSchedule
+      ? [
+          { id: "breakfast", label: "Breakfast", emoji: "🌅" },
+          { id: "lunch", label: "Lunch", emoji: "☀️" },
+          { id: "snacks", label: "Snacks", emoji: "🍵" },
+          { id: "dinner", label: "Dinner", emoji: "🌙" }
+        ].map((m) => ({ ...m, data: selectedStay.localFoodSchedule[m.id] })).filter((m) => m.data && ((Array.isArray(m.data.items) && m.data.items.length > 0) || m.data.from || m.data.to))
+      : [];
+    return <ModalShell title={selectedStay.name} onClose={() => setSelectedStay(null)} wide><div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">{
+      /* Left: Interactive Multi-Photo Album */
+    }<div className="grid gap-3"><div className="relative aspect-[16/10] w-full overflow-hidden rounded-[22px] bg-[#0b241c] shadow-sm">{stayPhotos[safeIdx] && <FarmPhoto src={stayPhotos[safeIdx]} alt={`${selectedStay.name} photo ${safeIdx + 1}`} sizes="(max-width: 1024px) 100vw, 640px" eager />}<span className={`absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase shadow-sm ${selectedStay.available ? "bg-[#059669] text-white" : "bg-white/95 text-[#374151]"}`}><BedDouble size={13} /> {selectedStay.totalSlots !== void 0 ? selectedStay.available && (selectedStay.availableSlots ?? 0) > 0 ? `${selectedStay.availableSlots}/${selectedStay.totalSlots} Left` : `0/${selectedStay.totalSlots} Booked` : selectedStay.available ? "Available" : "Booked out"}</span>{stayPhotos.length > 1 && <><button
+      type="button"
+      aria-label="Previous stay photo"
+      onClick={() => setSelectedStayPhotoIdx((safeIdx - 1 + stayPhotos.length) % stayPhotos.length)}
+      className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-[#064E3B] shadow-md transition hover:bg-white"
+    ><ChevronLeft size={20} /></button><button
+      type="button"
+      aria-label="Next stay photo"
+      onClick={() => setSelectedStayPhotoIdx((safeIdx + 1) % stayPhotos.length)}
+      className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/92 text-[#064E3B] shadow-md transition hover:bg-white"
+    ><ChevronRight size={20} /></button><span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-[2px]"><Camera size={12} /> {safeIdx + 1}/{stayPhotos.length}</span></>}</div>{stayPhotos.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{stayPhotos.map((src, idx) => <button
+      key={`${src}-${idx}`}
+      type="button"
+      onClick={() => setSelectedStayPhotoIdx(idx)}
+      aria-label={`View stay photo ${idx + 1}`}
+      aria-pressed={idx === safeIdx}
+      className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-20 sm:w-28 ${idx === safeIdx ? "border-[#059669] opacity-100 ring-2 ring-[#059669]/20" : "border-transparent opacity-65 hover:opacity-100"}`}
+    ><FarmPhoto src={src} alt={`${selectedStay.name} thumbnail ${idx + 1}`} sizes="112px" /></button>)}</div>}</div>{
+      /* Right: Full Stay Details & Booking CTA */
+    }<div className="grid gap-4"><div className="rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] p-4 sm:p-5"><p className="text-[11px] font-extrabold tracking-[.14em] text-[#059669] uppercase">Stay Details</p><h4 className="mt-1 font-display text-2xl font-bold text-[#111827]">{selectedStay.name}</h4><p className="mt-2 text-sm leading-relaxed text-[#374151]">{selectedStay.description}</p><div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3"><div className="rounded-xl border border-[#E5E7EB] bg-white p-3"><p className="text-[10px] font-extrabold tracking-wide text-[#6B7280] uppercase">Price / Night</p><p className="mt-1 font-display text-lg font-bold text-[#064E3B]">{selectedStay.pricePerNight !== void 0 ? money(selectedStay.pricePerNight) : "Free"}</p></div><div className="rounded-xl border border-[#E5E7EB] bg-white p-3"><p className="text-[10px] font-extrabold tracking-wide text-[#6B7280] uppercase">Quantity</p><p className="mt-1 text-sm font-extrabold text-[#111827]">{selectedStay.roomQuantity || (selectedStay.totalSlots ? `${selectedStay.totalSlots} Rooms` : "Available")}</p></div><div className="col-span-2 rounded-xl border border-[#E5E7EB] bg-white p-3 sm:col-span-1"><p className="text-[10px] font-extrabold tracking-wide text-[#6B7280] uppercase">Capacity</p><p className="mt-1 text-sm font-extrabold text-[#111827]">{selectedStay.roomCapacity || "2 Guests"}</p></div></div></div><div className="rounded-2xl border border-[#E5E7EB] bg-white p-4"><div className="flex items-center gap-2"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#D1FAE5] text-[#059669]"><Utensils size={16} /></span><div><p className="text-sm font-extrabold text-[#111827]">{selectedStay.providesLocalFood ? "Farm-Fresh Local Food Included" : "Self-Catering / Food Not Included"}</p><p className="text-xs text-[#6B7280]">{selectedStay.providesLocalFood ? "Authentic home-cooked meals available during your stay." : "Guests can bring or arrange meals separately."}</p></div></div>{foodEntries.length > 0 && <div className="mt-3 grid gap-2 border-t border-[#E5E7EB] pt-3">{foodEntries.map((meal) => <div key={meal.id} className="rounded-xl bg-[#F8FAF7] px-3 py-2 text-xs"><div className="flex items-center justify-between gap-2 font-extrabold text-[#064E3B]"><span>{meal.emoji} {meal.label}</span>{(meal.data.from || meal.data.to) && <span className="text-[11px] font-semibold text-[#6B7280]">{meal.data.from || "—"} – {meal.data.to || "—"}</span>}</div>{Array.isArray(meal.data.items) && meal.data.items.length > 0 && <p className="mt-1 text-[#374151]">{meal.data.items.join(" · ")}</p>}</div>)}</div>}</div>{selectedStay.totalSlots !== void 0 && <div className="flex items-center justify-between rounded-xl bg-[#D1FAE5]/45 px-4 py-2.5 text-sm"><span className="font-semibold text-[#064E3B]">Availability</span><strong className="font-display text-base font-bold text-[#064E3B]">{selectedStay.availableSlots ?? (selectedStay.available ? 1 : 0)}/{selectedStay.totalSlots} rooms left</strong></div>}<button
+      type="button"
+      disabled={!selectedStay.available}
+      onClick={() => {
+        setSelectedStay(null);
+        openBookingFlow();
+      }}
+      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
+    >{selectedStay.available ? "Request This Stay" : "Currently Unavailable"} <ArrowRight size={17} /></button></div></div></ModalShell>;
+  })()}{
     /* BOOKING FLOW MODAL (FREE & PAID) */
   }{bookingOpen && <ModalShell
     title={bookingStep === "confirmed" ? "Booking Confirmed!" : bookingStep === "payment" ? "Complete Payment" : isFree ? "Book Free Farm Visit" : "Book Farm Visit"}
@@ -702,7 +761,7 @@ export default function FarmDetail({
     className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#059669] text-sm font-extrabold text-white"
   >
                 Done
-              </button></div>}</ModalShell>}{
+              </button></div>}</ModalShell>}{closedDialogOpen && <ModalShell title="Farm Temporarily Closed" onClose={() => setClosedDialogOpen(false)}><div className="grid justify-items-center gap-3 py-2 text-center"><span className="grid size-14 place-items-center rounded-full bg-[#fff0e8] text-[#9b3d18]"><Clock size={26} /></span><h4 className="font-display text-2xl font-bold text-[#111827]">{farm.name} is currently closed</h4><p className="text-sm leading-relaxed text-[#6B7280]">Thank you for your interest! This farm is temporarily closed and not accepting new bookings or payments right now. You can still browse its details and check back soon.</p><button type="button" onClick={() => setClosedDialogOpen(false)} className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B]">Got It</button></div></ModalShell>}{
     /* REVIEW COMPOSER MODAL */
   }{reviewOpen && <ModalShell title="Leave a Review" onClose={() => setReviewOpen(false)}><form onSubmit={handleSubmitReview} className="grid gap-4"><div><p className="mb-2 text-sm font-bold text-[#111827]">Your rating</p><div className="flex items-center gap-1.5">{[1, 2, 3, 4, 5].map((star) => <button
     key={star}

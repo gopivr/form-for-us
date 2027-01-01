@@ -18,6 +18,8 @@ export default function VendorFarmsTab({
     onTabChange,
     myFarms = [],
     bookingsList = [],
+    farmSaveError = '',
+    setFarmSaveError,
     showAddFarmForm,
     setShowAddFarmForm,
     editingFarmId,
@@ -88,6 +90,8 @@ export default function VendorFarmsTab({
     const incomingFarmBookings = bookingsList;
     const detectingFarmLocation = isDetectingFarmLocation;
     const [deletingFarmId, setDeletingFarmId] = useState(null);
+    const [statusToggleMap, setStatusToggleMap] = useState({});
+    const [selectedBookingModal, setSelectedBookingModal] = useState(null);
     const [showMoreCrops, setShowMoreCrops] = useState(false);
     const [showMoreFruits, setShowMoreFruits] = useState(false);
     const [showMoreLivestock, setShowMoreLivestock] = useState(false);
@@ -490,6 +494,50 @@ export default function VendorFarmsTab({
                                                         />
                                                     </div>
 
+                                                    {/* Farm Open / Closed Toggle */}
+                                                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                                                        <div>
+                                                            <p className="text-xs font-extrabold text-slate-800 font-headings">Farm Status (Open / Closed)</p>
+                                                            <p className="text-[11px] text-slate-500">Toggle whether your farm is currently open for customer visits.</p>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            role="switch"
+                                                            aria-checked={newFarmForm.isOpen !== false}
+                                                            onClick={() => setNewFarmForm(prev => ({ ...prev, isOpen: prev.isOpen === false }))}
+                                                            className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-extrabold transition-all cursor-pointer border ${
+                                                                newFarmForm.isOpen !== false
+                                                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                            }`}
+                                                        >
+                                                            <span className={`size-2 rounded-full ${newFarmForm.isOpen !== false ? 'bg-white' : 'bg-rose-500'}`} />
+                                                            <span>{newFarmForm.isOpen !== false ? 'Open for Visits' : 'Temporarily Closed'}</span>
+                                                        </button>
+                                                    </div>
+
+                                                    {/* Opening & Closing Time Pickers */}
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                        <div className="text-left">
+                                                            <label className={labelCls}>Opening Time</label>
+                                                            <input
+                                                                type="time"
+                                                                value={newFarmForm.openingTime || '08:00'}
+                                                                onChange={(e) => setNewFarmForm(prev => ({ ...prev, openingTime: e.target.value }))}
+                                                                className={inputCls.replace('pl-10', 'px-4')}
+                                                            />
+                                                        </div>
+                                                        <div className="text-left">
+                                                            <label className={labelCls}>Closing Time</label>
+                                                            <input
+                                                                type="time"
+                                                                value={newFarmForm.closingTime || '17:00'}
+                                                                onChange={(e) => setNewFarmForm(prev => ({ ...prev, closingTime: e.target.value }))}
+                                                                className={inputCls.replace('pl-10', 'px-4')}
+                                                            />
+                                                        </div>
+                                                    </div>
+
                                                     {/* Visit Timings */}
                                                     <div className="text-left space-y-2">
                                                         <label className={labelCls}>🕐 Farm Visit Timings</label>
@@ -521,6 +569,103 @@ export default function VendorFarmsTab({
                                                             onChange={(e) => setNewFarmForm(prev => ({ ...prev, visitTimings: e.target.value }))}
                                                             className={inputCls.replace('pl-10', 'px-4')}
                                                             placeholder="Or type custom timings (e.g. 10AM to 4PM on Sundays only)..."
+                                                        />
+                                                    </div>
+
+                                                    {/* Farm Security Details */}
+                                                    <div className="space-y-3 rounded-2xl border border-emerald-200/80 bg-white p-4 text-left">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <div>
+                                                                <p className="text-xs font-extrabold text-slate-800 font-headings">🛡️ On-Site Farm Security</p>
+                                                                <p className="text-[11px] text-slate-500">Let guests know if security is available and what type is provided.</p>
+                                                            </div>
+                                                            <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setNewFarmForm(prev => ({ ...prev, securityAvailable: true }))}
+                                                                    className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition cursor-pointer ${newFarmForm.securityAvailable ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-emerald-700'}`}
+                                                                >
+                                                                    Yes, Available
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setNewFarmForm(prev => ({ ...prev, securityAvailable: false, securityTypes: [], securityDetails: '' }))}
+                                                                    className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition cursor-pointer ${!newFarmForm.securityAvailable ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:text-slate-800'}`}
+                                                                >
+                                                                    Not Available
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        {newFarmForm.securityAvailable && (
+                                                            <div className="space-y-2.5 border-t border-slate-100 pt-3">
+                                                                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Select Security Type(s):</p>
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {['CCTV Surveillance', '24/7 Watchman / Guard', 'Farm Volunteers', 'Gated Perimeter / Fencing', 'Night Patrol', 'Security Dogs', 'First Aid / Emergency Staff'].map((secType) => {
+                                                                        const currentList = Array.isArray(newFarmForm.securityTypes) ? newFarmForm.securityTypes : [];
+                                                                        const active = currentList.includes(secType);
+                                                                        return (
+                                                                            <button
+                                                                                key={secType}
+                                                                                type="button"
+                                                                                onClick={() => {
+                                                                                    const next = active ? currentList.filter(x => x !== secType) : [...currentList, secType];
+                                                                                    setNewFarmForm(prev => ({ ...prev, securityTypes: next }));
+                                                                                }}
+                                                                                className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-400'}`}
+                                                                            >
+                                                                                {active ? '✓ ' : '+ '}{secType}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                                <input
+                                                                    type="text"
+                                                                    value={newFarmForm.securityDetails || ''}
+                                                                    onChange={(e) => setNewFarmForm(prev => ({ ...prev, securityDetails: e.target.value }))}
+                                                                    className={inputCls.replace('pl-10', 'px-4')}
+                                                                    placeholder="Additional security details (e.g. 2 night guards, CCTV at gate)..."
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Farm Activities Provided */}
+                                                    <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-left">
+                                                        <div>
+                                                            <p className="text-xs font-extrabold text-slate-800 font-headings">✨ Farm Activities Provided</p>
+                                                            <p className="text-[11px] text-slate-500">Select activities guests can enjoy during their visit.</p>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            {['Guided tours', 'Animal feeding', 'Fruit picking', 'Farm walks', "Children's activities", 'Organic farming workshop', 'Tractor ride', 'Dairy milking', 'Bird watching', 'Pottery & crafts'].map((act) => {
+                                                                const currentActs = Array.isArray(newFarmForm.activities)
+                                                                    ? newFarmForm.activities
+                                                                    : String(newFarmForm.activities || '').split(',').map(s => s.trim()).filter(Boolean);
+                                                                const active = currentActs.includes(act);
+                                                                return (
+                                                                    <button
+                                                                        key={act}
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            const next = active ? currentActs.filter(x => x !== act) : [...currentActs, act];
+                                                                            setNewFarmForm(prev => ({ ...prev, activities: next }));
+                                                                        }}
+                                                                        className={`rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${active ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400'}`}
+                                                                    >
+                                                                        {active ? '✓ ' : '+ '}{act}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                        <input
+                                                            type="text"
+                                                            value={Array.isArray(newFarmForm.activities) ? newFarmForm.activities.join(', ') : (newFarmForm.activities || '')}
+                                                            onChange={(e) => setNewFarmForm(prev => ({
+                                                                ...prev,
+                                                                activities: e.target.value.split(',').map(s => s.trim()).filter(Boolean)
+                                                            }))}
+                                                            className={inputCls.replace('pl-10', 'px-4')}
+                                                            placeholder="Or type activities separated by commas (e.g. Bonfire, Fishing)..."
                                                         />
                                                     </div>
                                                 </div>
@@ -1446,19 +1591,59 @@ export default function VendorFarmsTab({
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                                                     {/* Step 1 Preview */}
                                                     <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-1.5">
-                                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">📍 Step 1: Basic Info</span>
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">📍 Step 1: Basic Info</span>
+                                                            <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${newFarmForm.isOpen !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`}>
+                                                                {newFarmForm.isOpen !== false ? '● Open' : '● Closed'}
+                                                            </span>
+                                                        </div>
                                                         <p className="font-extrabold text-sm text-white truncate">{newFarmForm.farmName || 'Unnamed Farm'}</p>
+                                                        {newFarmForm.location && (
+                                                            <p className="text-slate-400 truncate">📌 {newFarmForm.location}</p>
+                                                        )}
                                                         <p className="text-slate-400">Ticket Fee: <span className="text-emerald-400 font-bold">{newFarmForm.costType === 'free' || newFarmForm.costPerPerson === '0' ? 'Free Entry (₦0)' : `₦${newFarmForm.costPerPerson} per visitor`}</span></p>
                                                         <p className="text-slate-400">Gallery: <span className="text-emerald-400 font-bold">{farmGalleryList.length} Photos Added</span></p>
+                                                        {newFarmForm.acres && (
+                                                            <p className="text-slate-400">📐 Size: <span className="text-emerald-300 font-bold">{newFarmForm.acres}</span></p>
+                                                        )}
+                                                        {newFarmForm.currentCrop && (
+                                                            <p className="text-slate-400">🌱 Current Crop: <span className="text-emerald-300 font-bold">{newFarmForm.currentCrop}{newFarmForm.currentCropDate ? ` (${newFarmForm.currentCropDate})` : ''}</span></p>
+                                                        )}
                                                         {newFarmForm.visitDays && (
                                                             <p className="text-slate-400">📅 Days: <span className="text-teal-300 font-bold">{newFarmForm.visitDays}</span></p>
                                                         )}
-                                                        {newFarmForm.visitTimings && (
-                                                            <p className="text-slate-400">🕐 Timings: <span className="text-teal-300 font-bold">{newFarmForm.visitTimings}</span></p>
-                                                        )}
+                                                        <p className="text-slate-400">🕐 Timings: <span className="text-teal-300 font-bold">{newFarmForm.visitTimings || `${newFarmForm.openingTime || '08:00'} – ${newFarmForm.closingTime || '17:00'}`}</span></p>
                                                         {newFarmForm.description && (
                                                             <p className="text-slate-400 italic line-clamp-2 text-[11px] pt-1">"{newFarmForm.description}"</p>
                                                         )}
+                                                    </div>
+
+                                                    {/* Security & Activities Summary */}
+                                                    <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-2">
+                                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-wider">🛡️ Security & ✨ Activities</span>
+                                                        <div>
+                                                            <p className="text-slate-400 text-[11px]">Security:</p>
+                                                            {newFarmForm.securityAvailable ? (
+                                                                <p className="text-emerald-300 font-bold">
+                                                                    Available{Array.isArray(newFarmForm.securityTypes) && newFarmForm.securityTypes.length > 0 ? ` — ${newFarmForm.securityTypes.join(', ')}` : ''}
+                                                                    {newFarmForm.securityDetails ? ` (${newFarmForm.securityDetails})` : ''}
+                                                                </p>
+                                                            ) : (
+                                                                <p className="text-slate-400">Not specified / Not available</p>
+                                                            )}
+                                                        </div>
+                                                        <div className="pt-1 border-t border-slate-700">
+                                                            <p className="text-slate-400 text-[11px] mb-1">Activities Provided:</p>
+                                                            {Array.isArray(newFarmForm.activities) && newFarmForm.activities.length > 0 ? (
+                                                                <div className="flex flex-wrap gap-1.5">
+                                                                    {newFarmForm.activities.map((act, idx) => (
+                                                                        <span key={idx} className="rounded-full bg-teal-500/20 border border-teal-500/30 px-2.5 py-0.5 text-[10px] font-bold text-teal-200">{act}</span>
+                                                                    ))}
+                                                                </div>
+                                                            ) : (
+                                                                <p className="text-slate-400">{newFarmForm.amenities || 'None added'}</p>
+                                                            )}
+                                                        </div>
                                                     </div>
 
                                                     {/* Step 2 Preview */}
@@ -1485,14 +1670,31 @@ export default function VendorFarmsTab({
                                                         <p className="text-rose-300 font-bold text-[11px]">📸 Kids Play Photos: {farmGalleryList.filter(g => g.caption?.toLowerCase().includes('kid') || g.caption?.toLowerCase().includes('play') || g.caption?.toLowerCase().includes('child') || g.caption?.toLowerCase().includes('swing') || g.caption?.toLowerCase().includes('toy') || g.caption?.toLowerCase().includes('petting')).length} Added</p>
                                                     </div>
 
-                                                    {/* Step 4 Preview */}
-                                                    <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-1.5">
-                                                        <span className="text-[10px] font-black text-purple-400 uppercase tracking-wider">🛖 Step 5: Stays & Stay Price</span>
-                                                        <p className="text-slate-300 line-clamp-3">{newFarmForm.accommodations || 'None added'}</p>
-                                                        {newFarmForm.accommodationPrice && Number(newFarmForm.accommodationPrice) > 0 && (
-                                                            <p className="text-xs font-bold text-amber-400">
-                                                                Stay Price: ₦{newFarmForm.accommodationPrice} / night <span className="text-[10px] font-normal text-slate-400">(Excluded from visit price)</span>
-                                                            </p>
+                                                    {/* Step 5 Preview */}
+                                                    <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 space-y-2 md:col-span-2">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="text-[10px] font-black text-purple-400 uppercase tracking-wider">🛖 Step 5: Stay Accommodations</span>
+                                                            <span className="font-extrabold text-white text-xs">{stayList.length} Stay{stayList.length !== 1 ? 's' : ''} Added</span>
+                                                        </div>
+                                                        {stayList.length > 0 ? (
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                                                {stayList.map((stay, idx) => (
+                                                                    <div key={stay.id || idx} className="flex items-center gap-3 rounded-xl border border-slate-600/80 bg-slate-900/60 p-2.5">
+                                                                        {stay.image && <img src={stay.image} alt={stay.title || stay.name} className="size-12 shrink-0 rounded-lg object-cover" />}
+                                                                        <div className="min-w-0 flex-1">
+                                                                            <p className="truncate font-extrabold text-white text-xs">{stay.title || stay.name}</p>
+                                                                            <p className="text-[10px] text-amber-300 font-bold">
+                                                                                {stay.rawPrice > 0 ? `₦${stay.rawPrice} / night` : (stay.price || 'Free')} · {stay.roomQuantity || '1 Room'} · {stay.roomCapacity || '2 Persons'}
+                                                                            </p>
+                                                                            <p className="text-[10px] text-slate-400">
+                                                                                {Array.isArray(stay.images) && stay.images.length > 0 ? `${stay.images.length} photo${stay.images.length !== 1 ? 's' : ''}` : '1 photo'} · {stay.providesLocalFood ? 'Food Included' : 'No Food'}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-slate-400">{newFarmForm.accommodations || 'No stays added'}</p>
                                                         )}
                                                     </div>
                                                 </div>
@@ -1514,6 +1716,27 @@ export default function VendorFarmsTab({
                                                     )}
                                                 </div>
                                             </div>
+                                        </div>
+                                    )}
+
+                                    {/* Inline Error Banner on Review / Wizard */}
+                                    {farmSaveError && (
+                                        <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-rose-800">
+                                            <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-600" />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-extrabold text-rose-900">Could not save farm</p>
+                                                <p className="mt-0.5 text-xs font-medium text-rose-700 leading-relaxed">{farmSaveError}</p>
+                                            </div>
+                                            {setFarmSaveError && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setFarmSaveError('')}
+                                                    className="shrink-0 rounded-lg p-1 text-rose-500 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+                                                    aria-label="Dismiss error"
+                                                >
+                                                    <X size={15} />
+                                                </button>
+                                            )}
                                         </div>
                                     )}
 
@@ -1680,6 +1903,40 @@ export default function VendorFarmsTab({
                                                                     <p className="text-[10px] text-slate-450 font-semibold flex items-center gap-1 font-body mt-0.5"><MapPin size={11} className="text-emerald-600" />{farm.location}</p>
                                                                 </div>
                                                                 <p className="text-[11px] text-slate-500 line-clamp-2 italic font-body">"{farm.description}"</p>
+                                                                {/* Quick 1-click Open / Closed toggle (persisted in DB) */}
+                                                                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-2.5 py-2">
+                                                                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Farm Status</span>
+                                                                    <button
+                                                                        type="button"
+                                                                        role="switch"
+                                                                        aria-checked={farm.isOpen !== false}
+                                                                        onClick={async () => {
+                                                                            const nextOpen = farm.isOpen === false;
+                                                                            try {
+                                                                                await api.saveFarm({ id: farm.id, isOpen: nextOpen });
+                                                                                if (typeof window !== 'undefined') {
+                                                                                    window.dispatchEvent(new CustomEvent('farm:status-updated', { detail: { id: farm.id, isOpen: nextOpen } }));
+                                                                                }
+                                                                                if (handleEditFarmClick) {
+                                                                                    // Refresh local card state smoothly without leaving the list
+                                                                                    farm.isOpen = nextOpen;
+                                                                                    setDeletingFarmId((prev) => prev === '__refresh__' ? null : prev);
+                                                                                }
+                                                                                setStatusToggleMap((prev) => ({ ...prev, [farm.id]: nextOpen }));
+                                                                            } catch (err) {
+                                                                                console.error('Failed to toggle farm status:', err);
+                                                                            }
+                                                                        }}
+                                                                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold transition cursor-pointer border ${
+                                                                            ((statusToggleMap[farm.id] !== undefined) ? statusToggleMap[farm.id] : farm.isOpen !== false)
+                                                                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                                                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                                        }`}
+                                                                    >
+                                                                        <span className={`size-1.5 rounded-full ${((statusToggleMap[farm.id] !== undefined) ? statusToggleMap[farm.id] : farm.isOpen !== false) ? 'bg-white' : 'bg-rose-500'}`} />
+                                                                        <span>{((statusToggleMap[farm.id] !== undefined) ? statusToggleMap[farm.id] : farm.isOpen !== false) ? 'Open' : 'Closed'}</span>
+                                                                    </button>
+                                                                </div>
                                                                 <div className="border-t border-slate-100/60 pt-2.5 mt-auto flex justify-between items-center text-[10px]">
                                                                     <span className="text-slate-400 font-bold uppercase tracking-wider font-headings font-mono">TICKET TYPE</span>
                                                                     {(!farm.costPerPerson || Number(farm.costPerPerson) === 0) ? (
@@ -1734,7 +1991,7 @@ export default function VendorFarmsTab({
                                                     const custPhone = booking.customerPhone || booking.userPhone || booking.phone || '';
 
                                                     return (
-                                                        <div key={booking.id || booking.bookingId} className="bg-white border border-slate-200/90 rounded-2xl p-4 space-y-3 shadow-xs hover:shadow-md hover:border-emerald-200 transition-all duration-300">
+                                                        <div key={booking.id || booking.bookingId} role="button" tabIndex={0} onClick={() => setSelectedBookingModal(booking)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedBookingModal(booking); } }} className="bg-white border border-slate-200/90 rounded-2xl p-4 space-y-3 shadow-xs hover:shadow-md hover:border-emerald-300 cursor-pointer transition-all duration-300">
                                                             {/* Customer Header */}
                                                             <div className="flex justify-between items-start gap-2 border-b border-slate-100 pb-2.5">
                                                                 <div className="min-w-0 text-left">
@@ -1755,19 +2012,15 @@ export default function VendorFarmsTab({
                                                                     </div>
                                                                 </div>
 
-                                                                {booking.status === 'confirmed' ? (
-                                                                    <span className="bg-emerald-50 text-emerald-800 border border-emerald-150 px-2 py-0.5 rounded-full text-[8px] font-black uppercase flex items-center gap-0.5 flex-shrink-0">
-                                                                        <CheckCircle size={9} /> confirmed
-                                                                    </span>
-                                                                ) : booking.status === 'rejected' ? (
+                                                                {booking.status === 'rejected' ? (
                                                                     <span className="bg-rose-50 text-rose-800 border border-rose-150 px-2 py-0.5 rounded-full text-[8px] font-black uppercase flex items-center gap-0.5 flex-shrink-0">
                                                                         <X size={9} /> declined
                                                                     </span>
-                                                                ) : (
+                                                                ) : booking.status !== 'confirmed' ? (
                                                                     <span className="bg-amber-50 text-amber-800 border border-amber-150 px-2 py-0.5 rounded-full text-[8px] font-black uppercase flex items-center gap-0.5 flex-shrink-0 animate-pulse">
                                                                         <Clock size={9} /> pending
                                                                     </span>
-                                                                )}
+                                                                ) : null}
                                                             </div>
 
                                                             {/* Visit Details Grid */}
@@ -1865,6 +2118,115 @@ export default function VendorFarmsTab({
 
                         </div>
                     )}
+            {selectedBookingModal && (() => {
+                const b = selectedBookingModal;
+                const rawDate = b.date || b.visitDate;
+                const parsedDate = rawDate ? new Date(rawDate) : null;
+                const formattedDate = (parsedDate && !isNaN(parsedDate.getTime()))
+                    ? parsedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                    : (rawDate || 'Upcoming Visit');
+                const guestCount = b.visitorsCount || b.guests || 1;
+                const custName = b.customerName || b.userName || b.visitorName || 'Customer';
+                const custEmail = b.customerEmail || b.userEmail || b.email || '';
+                const custPhone = b.customerPhone || b.userPhone || b.phone || '';
+                const totalAmt = Number(b.totalAmount ?? b.amount ?? 0);
+                return (
+                    <div
+                        className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+                        onClick={() => setSelectedBookingModal(null)}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            className="w-full max-w-lg rounded-3xl border border-slate-100 bg-white p-6 shadow-2xl space-y-4 text-left max-h-[90vh] overflow-y-auto scrollbar-hide"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                                <div className="min-w-0">
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Booking Details</p>
+                                    <h3 className="text-lg font-extrabold text-slate-900 font-headings truncate">{b.farmName || b.farm_name || 'Local Farm'}</h3>
+                                    <p className="text-[11px] font-mono text-slate-400">Ref: {b.id || b.bookingId}</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedBookingModal(null)}
+                                    className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                                    aria-label="Close booking details"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Customer Details</p>
+                                <div className="flex items-center gap-3">
+                                    {(b.customerImage || b.customerPhotoUrl) ? (
+                                        <img src={b.customerImage || b.customerPhotoUrl} alt={custName} className="size-12 shrink-0 rounded-full object-cover border border-slate-200" />
+                                    ) : (
+                                        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-800 font-display text-sm font-extrabold">
+                                            {String(custName || 'CU').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'CU'}
+                                        </span>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-extrabold text-slate-900 text-sm truncate">{custName}</p>
+                                        {custEmail && <a href={`mailto:${custEmail}`} className="block text-xs font-bold text-emerald-700 hover:underline truncate">{custEmail}</a>}
+                                    </div>
+                                </div>
+                                <div className="grid gap-1.5 border-t border-slate-200/80 pt-2.5 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-semibold text-slate-500">Phone</span>
+                                        {custPhone ? (
+                                            <a href={`tel:${custPhone}`} className="font-bold text-emerald-700 hover:underline font-mono">{custPhone}</a>
+                                        ) : (
+                                            <span className="font-semibold text-slate-400">Not provided</span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5 text-xs">
+                                <div className="rounded-xl border border-slate-150 bg-slate-50 p-3">
+                                    <p className="text-[10px] font-bold uppercase text-slate-400">Visit Date</p>
+                                    <p className="mt-0.5 font-extrabold text-slate-800">{formattedDate}</p>
+                                </div>
+                                <div className="rounded-xl border border-slate-150 bg-slate-50 p-3">
+                                    <p className="text-[10px] font-bold uppercase text-slate-400">Members / Guests</p>
+                                    <p className="mt-0.5 font-extrabold text-emerald-800">{guestCount} Member{guestCount !== 1 ? 's' : ''}</p>
+                                </div>
+                                <div className="rounded-xl border border-slate-150 bg-amber-50/70 p-3 col-span-2">
+                                    <p className="text-[10px] font-bold uppercase text-amber-800">Stay Option</p>
+                                    <p className="mt-0.5 font-bold text-slate-800">
+                                        {b.includeStay || b.accommodationTitle ? (b.accommodationTitle || 'Overnight Stay Selected') : 'Day Visit Only (No Overnight Stay)'}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-2xl bg-emerald-50 border border-emerald-150 px-4 py-3 text-xs">
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-emerald-700">Payment & Status</p>
+                                    <p className="font-bold text-slate-600 capitalize">{b.paymentMethod || (totalAmt > 0 ? 'Paid Online' : 'Free Entry')} · {b.status || 'confirmed'}</p>
+                                </div>
+                                <strong className="text-lg font-black text-emerald-900">{totalAmt > 0 ? `₹${totalAmt}` : 'Free'}</strong>
+                            </div>
+
+                            {b.notes && (
+                                <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
+                                    <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Special Requests</p>
+                                    <p className="text-slate-700 leading-relaxed">{b.notes}</p>
+                                </div>
+                            )}
+
+                            <button
+                                type="button"
+                                onClick={() => setSelectedBookingModal(null)}
+                                className="w-full min-h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                );
+            })()}
         </React.Fragment>
     );
 }

@@ -106,8 +106,12 @@ export const ImageModalProvider = ({ children }) => {
       }
 
       if (imgElement) {
-        // Skip if explicitly disabled (e.g., icons or small functional buttons with dataset.noModal)
-        if (imgElement.dataset.noModal === 'true' || imgElement.classList.contains('no-modal')) {
+        // Skip if explicitly disabled or inside a clickable card, button, or link
+        if (
+          imgElement.dataset.noModal === 'true' ||
+          imgElement.classList.contains('no-modal') ||
+          imgElement.closest('button, a, article')
+        ) {
           return;
         }
 

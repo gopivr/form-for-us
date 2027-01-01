@@ -125,6 +125,20 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
     const [showAddForm, setShowAddForm] = useState(false);
     const [showAddShopForm, setShowAddShopForm] = useState(false);
     const [successModalData, setSuccessModalData] = useState(null);
+    const [farmSaveError, setFarmSaveError] = useState('');
+    const [dialogNotice, setDialogNotice] = useState(null);
+
+    const showNotice = (rawMessage, type = 'error', title) => {
+        const msg = String(rawMessage || 'Something went wrong. Please try again.');
+        const friendlyMessage = /failed to fetch|networkerror|load failed/i.test(msg)
+            ? 'Could not reach the server. Please make sure the backend is running on port 8080 and try again. If you uploaded many large photos, try removing a few or using smaller images.'
+            : msg;
+        setDialogNotice({
+            type,
+            title: title || (type === 'success' ? 'Success' : type === 'info' ? 'Notice' : 'Something Went Wrong'),
+            message: friendlyMessage
+        });
+    };
 
     // ─── Add Product State ──────────────────────────────────────────────────────
     const [newProduct, setNewProduct] = useState({
@@ -781,19 +795,39 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
 
     const handleOpenAddStayModal = () => {
         setEditingStayIndex(null);
-        setNewStayForm({ name: '', price: '', description: '', image: '' });
+        setNewStayForm({
+            name: '',
+            price: '',
+            description: '',
+            image: '',
+            images: [],
+            roomQuantity: '1 Room',
+            roomCapacity: '2 Persons',
+            providesLocalFood: false,
+            localFoodSchedule: {}
+        });
         setShowAddStayModal(true);
     };
 
     const handleEditStay = (index) => {
         const item = stayList[index];
         if (!item) return;
+        const cover = item.image || item.url || '';
+        const loadedImages = Array.from(new Set([
+            ...(Array.isArray(item.images) ? item.images.filter(Boolean) : []),
+            ...(cover ? [cover] : [])
+        ]));
         setEditingStayIndex(index);
         setNewStayForm({
             name: item.title || item.name || '',
-            price: item.rawPrice || (item.price ? item.price.replace(/[^0-9]/g, '') : ''),
+            price: item.rawPrice || (item.price ? String(item.price).replace(/[^0-9]/g, '') : ''),
             description: item.desc || item.description || '',
-            image: item.image || item.url || ''
+            image: cover || loadedImages[0] || '',
+            images: loadedImages,
+            roomQuantity: item.roomQuantity || '1 Room',
+            roomCapacity: item.roomCapacity || '2 Persons',
+            providesLocalFood: Boolean(item.providesLocalFood),
+            localFoodSchedule: item.localFoodSchedule && typeof item.localFoodSchedule === 'object' ? item.localFoodSchedule : {}
         });
         setShowAddStayModal(true);
     };
@@ -801,7 +835,7 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
     const handleSaveStay = (e) => {
         if (e) e.preventDefault();
         if (!newStayForm.name.trim()) {
-            alert("Please enter a Stay / Accommodation Name.");
+            showNotice("Please enter a Stay / Accommodation Name.", "info", "Stay Name Required");
             return;
         }
 
@@ -820,6 +854,8 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
             name: stayTitle,
             price: priceStr,
             rawPrice: priceNum,
+            roomQuantity: newStayForm.roomQuantity || '1 Room',
+            roomCapacity: newStayForm.roomCapacity || '2 Persons',
             desc: newStayForm.description.trim() || 'Comfortable ' + stayTitle.toLowerCase() + ' experience at the farm',
             description: newStayForm.description.trim() || 'Comfortable ' + stayTitle.toLowerCase() + ' experience at the farm',
             image: stayImages[0] || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=600&q=80',
@@ -867,7 +903,7 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
         }
 
         setShowAddStayModal(false);
-        setNewStayForm({ name: '', price: '', description: '', image: '' });
+        setNewStayForm({ name: '', price: '', description: '', image: '', images: [], roomQuantity: '1 Room', roomCapacity: '2 Persons', providesLocalFood: false, localFoodSchedule: {} });
     };
 
     const handleRemoveStay = (indexToRemove) => {
@@ -1064,10 +1100,13 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
     const handleAddFarm = async (e) => {
         e.preventDefault();
         if (!newFarmForm.farmName.trim() || !newFarmForm.location.trim()) {
-            alert('Please fill out Farm Name and Location.');
+            const msg = 'Please fill out both Farm Name and Location before saving.';
+            setFarmSaveError(msg);
+            showNotice(msg, 'info', 'Missing Required Details');
             return;
         }
 
+        setFarmSaveError('');
         setIsSubmittingFarm(true);
         try {
             const isFree = newFarmForm.costType === 'free';
@@ -1136,6 +1175,13 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
             image: typeof farm.image === 'string' ? farm.image : '',
             visitDays: farm.visitDays || 'Weekends Only',
             visitTimings: farm.visitTimings || 'Morning 9AM – 6PM',
+            openingTime: farm.openingTime || '08:00',
+            closingTime: farm.closingTime || '17:00',
+            isOpen: farm.isOpen !== false,
+            securityAvailable: Boolean(farm.securityAvailable),
+            securityTypes: Array.isArray(farm.securityTypes) ? farm.securityTypes : [],
+            securityDetails: farm.securityDetails || '',
+            activities: Array.isArray(farm.activities) ? farm.activities : [],
             acres: farm.acres ? String(farm.acres) : '',
             currentCrop: farm.currentCrop || '',
             currentCropDate: farm.currentCropDate || '',
@@ -1157,6 +1203,59 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
         if (Array.isArray(farm.farmProducts)) {
             setFarmProductList(farm.farmProducts);
         }
+        const existingStays = Array.isArray(farm.stayList) && farm.stayList.length > 0
+            ? farm.stayList
+            : Array.isArray(farm.accommodations) && farm.accommodations.length > 0
+                ? farm.accommodations
+                : [];
+        setStayList(
+            existingStays.map((item, idx) => {
+                if (typeof item === 'string') {
+                    const cleanTitle = item.replace(/\s*\((?:₦|₹|rs\.?|inr)?\s*[0-9,]+(?:\.[0-9]+)?\s*(?:\/\s*night|per\s*night)?\)/gi, '').trim() || item;
+                    const priceMatch = item.match(/\((?:₦|₹|rs\.?|inr)?\s*([0-9,]+(?:\.[0-9]+)?)\s*(?:\/\s*night|per\s*night)?\)/i);
+                    const rawPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : 0;
+                    return {
+                        id: `stay-loaded-${idx}`,
+                        title: cleanTitle,
+                        name: cleanTitle,
+                        price: rawPrice > 0 ? `₦${rawPrice}/night` : 'Free',
+                        rawPrice,
+                        roomQuantity: '1 Room',
+                        roomCapacity: '2 Persons',
+                        desc: `Comfortable ${cleanTitle.toLowerCase()} experience at the farm`,
+                        description: `Comfortable ${cleanTitle.toLowerCase()} experience at the farm`,
+                        image: (Array.isArray(farm.accommodationPhotos) && (typeof farm.accommodationPhotos[idx] === 'string' ? farm.accommodationPhotos[idx] : farm.accommodationPhotos[idx]?.url)) || farm.image || '',
+                        images: [],
+                        providesLocalFood: false,
+                        localFoodSchedule: {},
+                        icon: cleanTitle.toLowerCase().includes('tent') ? 'tent' : cleanTitle.toLowerCase().includes('hut') ? 'hut' : 'house'
+                    };
+                }
+                const title = item.title || item.name || `Stay ${idx + 1}`;
+                const cleanTitle = title.replace(/\s*\((?:₦|₹|rs\.?|inr)?\s*[0-9,]+(?:\.[0-9]+)?\s*(?:\/\s*night|per\s*night)?\)/gi, '').trim() || title;
+                const rawPrice = Number(item.rawPrice ?? String(item.price || '').replace(/[^0-9.]/g, '')) || 0;
+                const imgs = Array.from(new Set([
+                    ...(item.image ? [item.image] : []),
+                    ...(Array.isArray(item.images) ? item.images.filter(Boolean) : [])
+                ]));
+                return {
+                    ...item,
+                    id: item.id || `stay-loaded-${idx}`,
+                    title: cleanTitle,
+                    name: cleanTitle,
+                    rawPrice,
+                    price: rawPrice > 0 ? `₦${rawPrice}/night` : (item.price || 'Free'),
+                    roomQuantity: item.roomQuantity || '1 Room',
+                    roomCapacity: item.roomCapacity || '2 Persons',
+                    image: imgs[0] || item.image || '',
+                    images: imgs,
+                    providesLocalFood: Boolean(item.providesLocalFood),
+                    localFoodSchedule: item.localFoodSchedule || {},
+                    desc: item.desc || item.description || `Comfortable ${cleanTitle.toLowerCase()} experience at the farm`,
+                    description: item.description || item.desc || `Comfortable ${cleanTitle.toLowerCase()} experience at the farm`,
+                };
+            })
+        );
         if (Array.isArray(farm.gallery)) {
             setFarmGalleryList(
                 farm.gallery
@@ -1179,10 +1278,13 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
             return;
         }
         if (!newFarmForm.farmName.trim() || !newFarmForm.location.trim()) {
-            alert('Please fill out Farm Name and Location.');
+            const msg = 'Please fill out both Farm Name and Location before saving.';
+            setFarmSaveError(msg);
+            showNotice(msg, 'info', 'Missing Required Details');
             return;
         }
 
+        setFarmSaveError('');
         setIsSubmittingFarm(true);
         try {
             const isFree = newFarmForm.costType === 'free';
@@ -1247,17 +1349,36 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
                 fruits: parseList(newFarmForm.fruits),
                 livestock: parseList(newFarmForm.livestock),
                 kidsActivities: parseList(newFarmForm.kidsActivities),
-                accommodations: parseAccommodations(newFarmForm.accommodations),
-                accommodationPrice: newFarmForm.accommodationPrice ? parseFloat(newFarmForm.accommodationPrice) : 0,
+                accommodations: stayList.length > 0 ? stayList : parseAccommodations(newFarmForm.accommodations),
+                stayList: stayList.length > 0 ? stayList : [],
+                accommodationPrice: stayList[0]?.rawPrice || (newFarmForm.accommodationPrice ? parseFloat(newFarmForm.accommodationPrice) : 0),
                 farmProducts: farmProductList && farmProductList.length > 0 ? farmProductList : (Array.isArray(newFarmForm.farmProducts) ? newFarmForm.farmProducts : parseProducts(newFarmForm.farmProducts)),
-                activities: parseList(newFarmForm.amenities),
+                activities: Array.isArray(newFarmForm.activities) && newFarmForm.activities.length > 0 ? newFarmForm.activities : parseList(newFarmForm.amenities),
                 cropPhotos: farmGalleryList.filter(g => g.caption?.toLowerCase().includes('crop') || g.caption?.toLowerCase().includes('fruit') || g.caption?.toLowerCase().includes('harvest') || g.caption?.toLowerCase().includes('orchard')),
                 livestockPhotos: farmGalleryList.filter(g => g.caption?.toLowerCase().includes('cow') || g.caption?.toLowerCase().includes('goat') || g.caption?.toLowerCase().includes('animal') || g.caption?.toLowerCase().includes('livestock') || g.caption?.toLowerCase().includes('poultry')),
                 kidsPhotos: farmGalleryList.filter(g => g.caption?.toLowerCase().includes('kid') || g.caption?.toLowerCase().includes('play') || g.caption?.toLowerCase().includes('child') || g.caption?.toLowerCase().includes('swing') || g.caption?.toLowerCase().includes('toy') || g.caption?.toLowerCase().includes('petting')),
-                accommodationPhotos: farmGalleryList.filter(g => g.caption?.toLowerCase().includes('stay') || g.caption?.toLowerCase().includes('hut') || g.caption?.toLowerCase().includes('tent') || g.caption?.toLowerCase().includes('room')),
+                accommodationPhotos: (() => {
+                    const seen = new Set();
+                    const combined = [
+                        ...farmGalleryList.filter(g => g.caption?.toLowerCase().includes('stay') || g.caption?.toLowerCase().includes('hut') || g.caption?.toLowerCase().includes('tent') || g.caption?.toLowerCase().includes('room')),
+                        ...stayList.flatMap(s => Array.isArray(s.images) && s.images.length > 0 ? s.images : (s.image ? [s.image] : [])).map((url, idx) => ({ id: `sp-${idx}`, url, caption: 'Stay Photo' }))
+                    ];
+                    return combined.filter((item) => {
+                        const key = typeof item === 'string' ? item : item?.url;
+                        if (!key || seen.has(key)) return false;
+                        seen.add(key);
+                        return true;
+                    });
+                })(),
                 gallery: farmGalleryList,
                 visitDays: newFarmForm.visitDays || 'Weekends Only',
                 visitTimings: newFarmForm.visitTimings || 'Morning 9AM – 6PM',
+                openingTime: newFarmForm.openingTime || '08:00',
+                closingTime: newFarmForm.closingTime || '17:00',
+                isOpen: newFarmForm.isOpen !== false,
+                securityAvailable: Boolean(newFarmForm.securityAvailable),
+                securityTypes: Array.isArray(newFarmForm.securityTypes) ? newFarmForm.securityTypes : [],
+                securityDetails: String(newFarmForm.securityDetails || '').trim(),
                 acres: String(newFarmForm.acres || '').trim(),
                 currentCrop: String(newFarmForm.currentCrop || '').trim(),
                 currentCropDate: String(newFarmForm.currentCropDate || '').trim(),
@@ -1282,7 +1403,11 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
             loadVendorFarms();
         } catch (err) {
             console.error('Failed to save farm:', err);
-            alert('Error saving farm: ' + err.message);
+            const friendly = /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''))
+                ? 'Could not reach the server. Please make sure the backend is running on port 8080 and try again. If you uploaded many large photos, try removing a few or using smaller images.'
+                : (err?.message || 'Unable to save farm right now. Please try again.');
+            setFarmSaveError(friendly);
+            showNotice(friendly, 'error', 'Error Saving Farm');
         } finally {
             setIsSubmittingFarm(false);
         }
@@ -2309,6 +2434,8 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
                         onTabChange={handleTabChange}
                         myFarms={vendorFarms}
                         bookingsList={incomingFarmBookings}
+                        farmSaveError={farmSaveError}
+                        setFarmSaveError={setFarmSaveError}
                         showAddFarmForm={showAddFarmForm}
                         setShowAddFarmForm={setShowAddFarmForm}
                         editingFarmId={editingFarmId}
@@ -2623,6 +2750,53 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
                 photoToEdit={photoToEdit}
                 handleSaveEditedPhoto={handleSaveEditedGalleryPhoto}
             />
+
+            {/* Custom UI Notice / Error Dialog (replaces browser alert popups) */}
+            {dialogNotice && (
+                <div
+                    className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+                    onClick={() => setDialogNotice(null)}
+                >
+                    <div
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="profile-dialog-title"
+                        className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-6 text-center shadow-2xl animate-scale-up"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className={`mx-auto mb-4 flex size-14 items-center justify-center rounded-full border ${
+                            dialogNotice.type === 'success'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
+                                : dialogNotice.type === 'info'
+                                    ? 'border-amber-200 bg-amber-50 text-amber-600'
+                                    : 'border-rose-200 bg-rose-50 text-rose-600'
+                        }`}>
+                            <span className="text-2xl leading-none">
+                                {dialogNotice.type === 'success' ? '✓' : dialogNotice.type === 'info' ? '!' : '⚠'}
+                            </span>
+                        </div>
+                        <h3 id="profile-dialog-title" className="font-headings text-lg font-extrabold text-slate-900">
+                            {dialogNotice.title}
+                        </h3>
+                        <p className="mt-2 text-sm font-medium leading-relaxed text-slate-600">
+                            {dialogNotice.message}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setDialogNotice(null)}
+                            className={`mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-2xl px-5 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] cursor-pointer ${
+                                dialogNotice.type === 'success'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                                    : dialogNotice.type === 'info'
+                                        ? 'bg-amber-600 hover:bg-amber-700'
+                                        : 'bg-rose-600 hover:bg-rose-700'
+                            }`}
+                        >
+                            OK, Got It
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

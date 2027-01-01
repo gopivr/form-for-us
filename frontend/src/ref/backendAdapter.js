@@ -56,38 +56,76 @@ function normalizeFarm(raw) {
   const id = raw.id || raw.farmId
   const price = Number(raw.costPerPerson ?? raw.pricePerPerson ?? 0)
   const stayPrice = Number(raw.accommodationPrice ?? 0)
-  const rawStays = Array.isArray(raw.accommodations) && raw.accommodations.length > 0
-    ? raw.accommodations
-    : Array.isArray(raw.stayList)
-      ? raw.stayList
+  const rawStays = Array.isArray(raw.stayList) && raw.stayList.length > 0
+    ? raw.stayList
+    : Array.isArray(raw.accommodations) && raw.accommodations.length > 0
+      ? raw.accommodations
       : []
+
+  const cleanStayTitle = (rawTitle) => {
+    const str = String(rawTitle || '').trim()
+    const priceMatch = str.match(/\((?:₦|₹|rs\.?|inr)?\s*([0-9,]+(?:\.[0-9]+)?)\s*(?:\/\s*night|per\s*night)?\)/i)
+    const cleanName = str.replace(/\s*\((?:₦|₹|rs\.?|inr)?\s*[0-9,]+(?:\.[0-9]+)?\s*(?:\/\s*night|per\s*night)?\)/gi, '').trim()
+    const extractedPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : NaN
+    return { cleanName: cleanName || str || 'Farm Stay', extractedPrice }
+  }
 
   const stays = rawStays.map((s, idx) => {
     if (typeof s === 'string') {
+      const { cleanName, extractedPrice } = cleanStayTitle(s)
+      const fallbackImg = (Array.isArray(raw.accommodationPhotos) && raw.accommodationPhotos[idx]) || raw.image || '/farmforus/harvest.webp'
+      const effectivePrice = Number.isFinite(extractedPrice) && extractedPrice > 0 ? extractedPrice : (stayPrice > 0 ? stayPrice : undefined)
       return {
         id: `${id}-stay-${idx}`,
-        name: s,
-        description: `Comfortable ${s} at ${raw.farmName || raw.name}.`,
-        image: (Array.isArray(raw.accommodationPhotos) && raw.accommodationPhotos[idx]) || raw.image || '/farmforus/harvest.webp',
-        pricePerNight: stayPrice || undefined,
+        name: cleanName,
+        description: `Comfortable ${cleanName.toLowerCase()} experience at ${raw.farmName || raw.name}.`,
+        image: fallbackImg,
+        images: [fallbackImg],
+        pricePerNight: effectivePrice,
         available: true,
       }
     }
+    const { cleanName, extractedPrice } = cleanStayTitle(s.title || s.name || 'Farm Stay')
     const parsedPrice = Number(String(s.price ?? s.pricePerNight ?? stayPrice ?? '').replace(/[^0-9.]/g, ''))
+    const finalPrice = Number.isFinite(parsedPrice) && parsedPrice > 0
+      ? parsedPrice
+      : (Number.isFinite(extractedPrice) && extractedPrice > 0 ? extractedPrice : undefined)
+    const coverImg = pickImageUrl(s.image || (Array.isArray(raw.accommodationPhotos) && raw.accommodationPhotos[idx]) || raw.image, '/farmforus/harvest.webp')
+    const extraImages = Array.isArray(s.images) ? s.images : Array.isArray(s.photos) ? s.photos : Array.isArray(s.gallery) ? s.gallery : []
+    const allImages = Array.from(new Set([coverImg, ...extraImages.map((img) => pickImageUrl(img, '')).filter(Boolean)]))
+    const totalSlots = Number(String(s.roomQuantity ?? s.totalSlots ?? '').replace(/[^0-9]/g, '')) || undefined
     return {
       id: s.id || `${id}-stay-${idx}`,
-      name: s.title || s.name || 'Farm Stay',
-      description: s.description || '',
-      image: pickImageUrl(s.image || (Array.isArray(raw.accommodationPhotos) && raw.accommodationPhotos[idx]) || raw.image, '/farmforus/harvest.webp'),
-      pricePerNight: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : undefined,
+      name: cleanName,
+      description: s.description || `Comfortable ${cleanName.toLowerCase()} experience at ${raw.farmName || raw.name}.`,
+      image: allImages[0] || coverImg,
+      images: allImages.length > 0 ? allImages : [coverImg],
+      pricePerNight: finalPrice,
       available: s.available !== false,
-      totalSlots: Number(String(s.roomQuantity ?? s.totalSlots ?? '').replace(/[^0-9]/g, '')) || undefined,
+      totalSlots,
+      availableSlots: Number.isFinite(Number(s.availableSlots)) ? Number(s.availableSlots) : totalSlots,
+      roomQuantity: s.roomQuantity || (totalSlots ? `${totalSlots} ${totalSlots === 1 ? 'Room' : 'Rooms'}` : undefined),
+      roomCapacity: s.roomCapacity || undefined,
+      providesLocalFood: Boolean(s.providesLocalFood),
+      localFoodSchedule: s.localFoodSchedule && typeof s.localFoodSchedule === 'object' ? s.localFoodSchedule : undefined,
+      amenities: Array.isArray(s.amenities) ? s.amenities : undefined,
     }
   })
 
-  const activities = Array.isArray(raw.activities)
-    ? raw.activities.map((a) => (typeof a === 'string' ? a : a?.title || a?.name || '')).filter(Boolean)
-    : []
+  const toActivityList = (val) => {
+    if (Array.isArray(val)) {
+      return val.map((a) => (typeof a === 'string' ? a.trim() : a?.title || a?.name || '')).filter(Boolean)
+    }
+    if (typeof val === 'string' && val.trim()) {
+      return val.split(',').map((s) => s.trim()).filter(Boolean)
+    }
+    return []
+  }
+
+  const rawActivities = toActivityList(raw.activities)
+  const rawIncludedActivities = toActivityList(raw.includedActivities)
+  const rawKidsActivities = toActivityList(raw.kidsActivities)
+  const activities = Array.from(new Set([...rawActivities, ...rawIncludedActivities, ...rawKidsActivities]))
 
   const crops = Array.isArray(raw.crops)
     ? raw.crops.map((c, idx) =>
@@ -130,6 +168,30 @@ function normalizeFarm(raw) {
 
   const rawAcres = Number(String(raw.acres ?? '').replace(/[^0-9.]/g, ''))
 
+  const rawFarmProducts = Array.isArray(raw.farmProducts) ? raw.farmProducts : []
+  const showcaseProducts = rawFarmProducts
+    .filter((item) => item && (typeof item === 'string' || item.name || item.title))
+    .map((item, idx) => {
+      if (typeof item === 'string') {
+        return {
+          name: item,
+          subheading: 'Fresh farm produce',
+          image: pickImageUrl(raw.image || gallery[0], '/farmforus/harvest.webp'),
+        }
+      }
+      return {
+        name: item.name || item.title || `Farm Produce ${idx + 1}`,
+        subheading: item.category || item.description || item.unit || 'Grown at this farm',
+        image: pickImageUrl(item.image || item.photo || raw.image || gallery[0], '/farmforus/harvest.webp'),
+      }
+    })
+
+  const rawSecurityTypes = Array.isArray(raw.securityTypes)
+    ? raw.securityTypes.map((s) => String(s).trim()).filter(Boolean)
+    : typeof raw.securityTypes === 'string' && raw.securityTypes.trim()
+      ? raw.securityTypes.split(',').map((s) => s.trim()).filter(Boolean)
+      : []
+
   return {
     id,
     name: raw.farmName || raw.name || 'Local Farm',
@@ -147,10 +209,20 @@ function normalizeFarm(raw) {
     entryType: raw.costType === 'free' || price === 0 ? 'free' : 'paid',
     ticketPricing: { adult: price, infantFree: true },
     visitDays: raw.visitDays || 'Weekends Only',
+    visitTimings: raw.visitTimings || undefined,
+    openingTime: raw.openingTime || undefined,
+    closingTime: raw.closingTime || undefined,
+    isOpen: raw.isOpen !== false,
+    securityAvailable: raw.securityAvailable !== undefined ? Boolean(raw.securityAvailable) : rawSecurityTypes.length > 0 || Boolean(raw.securityDetails),
+    securityTypes: rawSecurityTypes,
+    securityDetails: raw.securityDetails || '',
     activities,
+    includedActivities: rawIncludedActivities,
+    kidsActivities: rawKidsActivities,
     crops,
     livestock,
     stays,
+    showcaseProducts,
     rating: Number(raw.rating ?? 4.8),
     reviewCount: Number(raw.reviewCount ?? 0),
     coordinates: extractCoordinates(raw),
@@ -188,10 +260,25 @@ function normalizeBooking(b) {
           : 'Requested'
   return {
     id: b.id || b.bookingId,
-    name: b.farmName || 'Farm Visit',
+    name: b.farmName || b.farm_name || 'Farm Visit',
+    farmName: b.farmName || b.farm_name || 'Farm Visit',
     date: b.date || b.visitDate || new Date().toISOString().slice(0, 10),
     guests: Number(b.visitorsCount ?? b.guests ?? 1),
     state,
+    status: rawState,
+    customerName: b.customerName || b.userName || b.visitorName || '',
+    customerEmail: b.customerEmail || b.userEmail || b.email || '',
+    customerPhone: b.customerPhone || b.userPhone || b.phone || '',
+    customerImage: b.customerImage || b.customerPhotoUrl || b.userPhoto || b.photoUrl || '',
+    includeStay: Boolean(b.includeStay),
+    accommodationTitle: b.accommodationTitle || b.stayName || b.room || '',
+    roomsBooked: Number(b.roomsBooked ?? 0),
+    totalAmount: Number(b.totalAmount ?? b.amount ?? 0),
+    paymentMethod: b.paymentMethod || '',
+    paymentStatus: b.paymentStatus || '',
+    timeSlot: b.timeSlot || '',
+    notes: b.notes || b.specialRequests || '',
+    createdAt: b.createdAt || '',
   }
 }
 
@@ -268,14 +355,19 @@ export function createBackendAdapter() {
       const action = payload.action
 
       if (action === 'login') {
-        const identifier = String(payload.identifier || payload.email || '').trim()
+        const method = payload.authMethod === 'phone' ? 'phone' : payload.authMethod === 'email' ? 'email' : undefined
+        const identifier = String(
+          method === 'phone'
+            ? payload.phone || payload.identifier || ''
+            : payload.email || payload.identifier || ''
+        ).trim()
         const password = String(payload.password || '')
         if (!identifier || !password) {
-          throw new Error('Please enter your email or mobile number and password.')
+          throw new Error(method === 'phone' ? 'Please enter your mobile number and password.' : 'Please enter your email address and password.')
         }
-        const isEmail = identifier.includes('@')
-        const phoneOrEmail = isEmail ? identifier : indiaPhone(identifier) || identifier
-        const res = await api.loginUser(phoneOrEmail, password, isEmail ? 'email' : 'phone')
+        const resolvedMethod = method ?? (identifier.includes('@') ? 'email' : 'phone')
+        const phoneOrEmail = resolvedMethod === 'email' ? identifier : indiaPhone(identifier) || identifier
+        const res = await api.loginUser(phoneOrEmail, password, resolvedMethod)
         if (!res?.token) {
           throw new Error('Login failed: no token received from server.')
         }
@@ -290,15 +382,16 @@ export function createBackendAdapter() {
       if (action === 'signup') {
         const email = String(payload.email || '').trim().toLowerCase()
         const rawPhone = String(payload.phone || '').trim()
-        const phone = indiaPhone(rawPhone) || rawPhone
+        const phone = rawPhone ? (indiaPhone(rawPhone) || rawPhone) : ''
         const password = String(payload.password || '')
         const displayName = String(payload.name || '').trim()
         const role = String(payload.role || 'customer')
+        const verificationChannel = payload.authMethod === 'phone' ? 'phone' : 'email'
 
         if (!email || !email.includes('@')) {
           throw new Error('Please enter a valid email address.')
         }
-        if (!phone) {
+        if (verificationChannel === 'phone' && !phone) {
           throw new Error('Please enter a valid mobile number.')
         }
         if (password.length < 6) {
@@ -311,7 +404,7 @@ export function createBackendAdapter() {
           phone,
           password,
           role,
-          verificationChannel: 'email',
+          verificationChannel,
         })
         if (!res?.token) {
           throw new Error('Registration failed: no token received from server.')
