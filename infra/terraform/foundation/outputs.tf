@@ -10,10 +10,6 @@ output "domain_name" {
   value = var.domain_name
 }
 
-output "name_servers" {
-  value = aws_route53_zone.main.name_servers
-}
-
 output "ui_bucket" {
   value = aws_s3_bucket.ui.bucket
 }

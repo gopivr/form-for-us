@@ -1,0 +1,75 @@
+name: Destroy everything
+
+# Deletes the whole environment, INCLUDING ALL DATA: services, database, network,
+# API Gateway, CloudFront, images, passwords and UI files.
+# Only the dns stack stays: the Route 53 zone with its name servers, and the
+# validated certificate. Run the Foundation workflow to build everything again.
+# To pause the site and keep its data, use the Turn off workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type the domain name of the site to delete everything, including all customer data
+        required: true
+      keep_copy:
+        description: Keep a last snapshot of the database
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: environment
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+      TF_VAR_db_backup_days: ${{ vars.DB_BACKUP_DAYS || '7' }}
+    steps:
+      - name: Check confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ -z "$TF_VAR_domain_name" ] || [ "$CONFIRM" != "$TF_VAR_domain_name" ]; then
+            echo "::error::Type the domain name of the site to confirm. Nothing was changed."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-duration-seconds: 7200
+          aws-region: us-east-1
+
+      - name: Remove the Fargate services
+        run: infra/scripts/destroy-backend.sh
+      - name: Delete the infrastructure and the database
+        env:
+          KEEP_COPY: ${{ inputs.keep_copy }}
+        run: infra/scripts/destroy-foundation.sh
+      - name: Show what is left
+        run: |
+          infra/scripts/tf-init.sh dns
+          {
+            echo "## Everything is deleted except DNS"
+            echo "The name servers and the certificate are unchanged:"
+            terraform -chdir=infra/terraform/dns output
+            echo
+            echo "Database snapshots:"
+            aws rds describe-db-snapshots --snapshot-type manual --output text \
+              --query "DBSnapshots[?DBInstanceIdentifier=='fresveg-db'].[DBSnapshotIdentifier, SnapshotCreateTime]"
+            echo
+            echo "Run the Foundation workflow to build everything again."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -10,7 +10,7 @@ variable "domain_name" {
 }
 
 variable "running" {
-  description = "false removes everything billed by the hour. DNS, certificate, network, database, images and UI files stay."
+  description = "false removes everything billed by the hour. The network, database, images and UI files stay."
   type        = bool
   default     = true
 }
@@ -30,4 +30,16 @@ variable "db_backup_days" {
   description = "Days of automated backups. AWS free plan accounts may only allow 1."
   type        = number
   default     = 7
+}
+
+variable "delete_database" {
+  description = "Switches deletion protection off. Only the Destroy everything workflow sets this."
+  type        = bool
+  default     = false
+}
+
+variable "db_final_snapshot" {
+  description = "Name of the copy made when the database is deleted. Empty means no copy."
+  type        = string
+  default     = "fresveg-final"
 }
