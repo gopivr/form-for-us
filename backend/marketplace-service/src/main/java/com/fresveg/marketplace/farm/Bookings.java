@@ -46,8 +46,12 @@ public class Bookings {
         String id = viewer == null ? "" : viewer.id();
         boolean admin = viewer != null && viewer.isAdmin();
         return db.list("""
-                SELECT b.*, COALESCE(NULLIF(f.owner_id, ''), f.vendor_id, b.vendor_id) AS owner
-                FROM farm_bookings b LEFT JOIN farms f ON f.id = b.farm_id
+                SELECT b.*, COALESCE(NULLIF(f.owner_id, ''), f.vendor_id, b.vendor_id) AS owner,
+                    COALESCE(NULLIF(b.user_phone, ''), cu.phone, '') AS resolved_phone,
+                    COALESCE(cu.photo_url, '') AS customer_photo_url
+                FROM farm_bookings b
+                LEFT JOIN farms f ON f.id = b.farm_id
+                LEFT JOIN users cu ON cu.id = COALESCE(b.customer_id, b.user_id)
                 WHERE ? OR COALESCE(b.customer_id, b.user_id) = ? OR COALESCE(NULLIF(f.owner_id, ''), f.vendor_id, b.vendor_id) = ? OR %s
                 ORDER BY b.created_at DESC""".formatted(ACTIVE.replace("status", "b.status").replace("created_at", "b.created_at")),
                 admin, id, id).stream()
@@ -68,6 +72,9 @@ public class Bookings {
         Row farm = farms.byId(farmId);
         if (!farm.flag("is_public")) {
             throw ApiException.conflict("This farm does not accept visits at the moment.");
+        }
+        if (Boolean.FALSE.equals(farm.get("is_open"))) {
+            throw ApiException.conflict("This farm is temporarily closed for bookings. Please check back later.");
         }
         if (user.id().equals(farm.text("owner"))) {
             throw ApiException.badRequest("You cannot book a visit to your own farm.");
@@ -220,13 +227,19 @@ public class Bookings {
     static Map<String, Object> json(Row booking) {
         String name = booking.text("customer_name", booking.text("user_name", "Customer"));
         String email = booking.text("customer_email", booking.text("user_email", ""));
-        String phone = booking.text("user_phone", "");
+        String phone = booking.columns().containsKey("resolved_phone")
+                ? booking.text("resolved_phone", "")
+                : booking.text("user_phone", "");
+        String photo = booking.columns().containsKey("customer_photo_url")
+                ? booking.text("customer_photo_url", "")
+                : "";
         BigDecimal total = booking.number("total_amount", booking.number("total_price", BigDecimal.ZERO));
         Map<String, Object> json = Json.map("id", booking.text("id"), "bookingId", booking.text("id"));
         json.putAll(occupancy(booking));
         json.putAll(Json.map("vendorId", booking.text("vendor_id"), "vendorName", booking.text("vendor_name"),
                 "userId", customer(booking), "customerId", customer(booking), "userName", name, "customerName", name,
                 "userEmail", email, "customerEmail", email, "userPhone", phone, "customerPhone", phone,
+                "customerImage", photo, "customerPhotoUrl", photo,
                 "guests", visitors(booking), "totalPrice", total, "totalAmount", total,
                 "paymentMethod", booking.text("payment_method", "Paystack Online"),
                 "paymentStatus", booking.text("payment_status", "pending"), "createdAt", booking.time("created_at")));

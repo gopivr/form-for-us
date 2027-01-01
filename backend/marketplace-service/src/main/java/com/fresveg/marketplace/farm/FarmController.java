@@ -37,7 +37,7 @@ public class FarmController {
             Map.entry("activities", "activities"), Map.entry("amenities", "amenities"), Map.entry("cropPhotos", "crop_photos"),
             Map.entry("livestockPhotos", "livestock_photos"), Map.entry("kidsPhotos", "kids_photos"),
             Map.entry("accommodationPhotos", "accommodation_photos"), Map.entry("gallery", "gallery"),
-            Map.entry("equipment", "equipment"));
+            Map.entry("equipment", "equipment"), Map.entry("securityTypes", "security_types"));
 
     private final Farms farms;
     private final Bookings bookings;
@@ -108,6 +108,12 @@ public class FarmController {
         Boolean providesEquipment = body.has("providesEquipment") && !body.get("providesEquipment").isNull()
                 ? body.get("providesEquipment").asBoolean()
                 : null;
+        Boolean isOpen = body.has("isOpen") && !body.get("isOpen").isNull()
+                ? body.get("isOpen").asBoolean()
+                : null;
+        Boolean securityAvailable = body.has("securityAvailable") && !body.get("securityAvailable").isNull()
+                ? body.get("securityAvailable").asBoolean()
+                : null;
         db.update("""
                 UPDATE farms SET name = COALESCE(?, name), farm_name = COALESCE(?, farm_name, name),
                     location = COALESCE(?, location), image = COALESCE(?, image), description = COALESCE(?, description),
@@ -117,6 +123,9 @@ public class FarmController {
                     visit_timings = COALESCE(?, visit_timings), acres = COALESCE(?, acres),
                     current_crop = COALESCE(?, current_crop), current_crop_date = COALESCE(?, current_crop_date),
                     provides_equipment = COALESCE(?, provides_equipment), equipment_notes = COALESCE(?, equipment_notes),
+                    is_open = COALESCE(?, is_open), opening_time = COALESCE(?, opening_time),
+                    closing_time = COALESCE(?, closing_time), security_available = COALESCE(?, security_available),
+                    security_details = COALESCE(?, security_details),
                     rating = COALESCE(?, rating), updated_at = now()
                 WHERE id = ?""",
                 name, name, location, Json.text(body, "image"),
@@ -128,6 +137,11 @@ public class FarmController {
                 body.hasNonNull("currentCropDate") ? body.get("currentCropDate").asString() : null,
                 providesEquipment,
                 body.hasNonNull("equipmentNotes") ? body.get("equipmentNotes").asString() : null,
+                isOpen,
+                Json.text(body, "openingTime"),
+                Json.text(body, "closingTime"),
+                securityAvailable,
+                body.hasNonNull("securityDetails") ? body.get("securityDetails").asString() : null,
                 user.isAdmin() ? Json.number(body, "rating") : null, id); // owners cannot rate themselves
         for (var list : LISTS.entrySet()) {
             if (body.path(list.getKey()).isArray()) {

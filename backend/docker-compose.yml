@@ -6,7 +6,7 @@ x-service-env: &service-env
   SPRING_LIQUIBASE_ENABLED: "true"
   OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-http://localhost:8180/realms/fresveg}
   OIDC_JWK_SET_URI: ${OIDC_JWK_SET_URI:-http://authorization-server:8080/realms/fresveg/protocol/openid-connect/certs}
-  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: helth,metrics,prometheus
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics,prometheus
   MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
 
 x-healthcheck: &http-healthcheck
