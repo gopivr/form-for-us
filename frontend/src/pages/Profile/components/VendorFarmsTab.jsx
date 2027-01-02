@@ -153,56 +153,6 @@ export default function VendorFarmsTab({
                                 </button>
                             </div>
 
-                            {/* Farm Display Subscription Status Callout Banner */}
-                            <div className={`p-4 sm:p-6 rounded-3xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all shadow-md ${
-                                isSubscribed
-                                    ? 'bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-emerald-500/10 border-emerald-500/30 text-emerald-950'
-                                    : 'bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border-amber-500/40 text-amber-950 ring-1 ring-amber-500/20'
-                            }`}>
-                                <div className="flex items-start sm:items-center gap-3.5">
-                                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm ${
-                                        isSubscribed
-                                            ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white'
-                                            : 'bg-gradient-to-br from-amber-500 to-orange-600 text-white'
-                                    }`}>
-                                        {isSubscribed ? <Sparkles size={22} className="animate-pulse" /> : <Lock size={22} />}
-                                    </div>
-                                    <div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <h4 className="font-bold text-sm sm:text-base font-headings text-slate-900">
-                                                {isSubscribed ? 'Farm Display Subscription Active' : 'Farms Hidden From Customers — Subscription Required'}
-                                            </h4>
-                                            <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full font-headings shadow-2xs border ${
-                                                isSubscribed
-                                                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                                    : 'bg-amber-100 text-amber-900 border-amber-300 animate-pulse'
-                                            }`}>
-                                                {isSubscribed ? `Plan: ${subStatus?.subscription?.planName || 'Active'}` : 'Unpublished (No Active Plan)'}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs text-slate-600 font-medium mt-1 font-body leading-relaxed">
-                                            {isSubscribed
-                                                ? `All your paid & unpaid farms are published on the Agritourism directory (${subStatus?.subscription?.daysRemaining || 0} days remaining on your plan).`
-                                                : `FarmForUs requires vendors to maintain an active subscription plan (Monthly, 3 Months, or 6 Months) to display paid or unpaid farms to customers.`}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2 self-end sm:self-auto flex-shrink-0">
-                                    <button
-                                        type="button"
-                                        onClick={() => onTabChange && onTabChange('farm_subscription')}
-                                        className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer font-headings active:scale-95 ${
-                                            isSubscribed
-                                                ? 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                                : 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-amber-900/15 ring-2 ring-amber-400/30'
-                                        }`}
-                                    >
-                                        <Crown size={15} />
-                                        {isSubscribed ? 'Manage / Extend Plan' : 'Subscribe to Publish Farms'}
-                                    </button>
-                                </div>
-                            </div>
-
                             {/* Add / Edit Farm Step-by-Step Wizard Form */}
                             {showAddFarmForm && (
                                 <form id="farm-setup-wizard" onSubmit={(e) => e.preventDefault()} className="bg-white/70 backdrop-blur-md border border-white/60 p-6 sm:p-8 rounded-3xl shadow-xl shadow-emerald-950/[0.02] space-y-6 max-w-5xl animate-fade-in scroll-mt-6">
