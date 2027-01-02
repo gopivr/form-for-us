@@ -90,7 +90,7 @@ jobs:
           TF_VAR_notify_webhook_url: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |
           infra/scripts/tf-init.sh backend
-          TF_VAR_state_bucket="fresveg-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+          TF_VAR_state_bucket="farmforus-tfstate-$(aws sts get-caller-identity --query Account --output text)"
           TF_VAR_image_tag=$(infra/scripts/images.sh tag)
           export TF_VAR_state_bucket TF_VAR_image_tag
           terraform -chdir=infra/terraform/backend apply -auto-approve -lock-timeout=10m

@@ -17,7 +17,7 @@ aws ecs wait tasks-stopped --cluster "$(get .cluster_name)" --tasks "$task"
 result=$(aws ecs describe-tasks --cluster "$(get .cluster_name)" --tasks "$task" \
   --query 'tasks[0].[containers[0].exitCode, stoppedReason]' --output text)
 if [ "${result%%$'\t'*}" != 0 ]; then
-  echo "::error::Deleting the databases failed (${result}). See the log group /fresveg/db-reset."
+  echo "::error::Deleting the databases failed (${result}). See the log group /farmforus/db-reset."
   exit 1
 fi
 echo "The databases are deleted."

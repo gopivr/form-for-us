@@ -10,7 +10,7 @@
 locals {
   site_url  = "https://${local.app.domain_name}"
   issuer    = "${local.site_url}/realms/fresveg"
-  jdbc_url  = "jdbc:postgresql://${local.platform.db_host}:5432/fresveg"
+  jdbc_url  = "jdbc:postgresql://${local.platform.db_host}:5432/farmforus"
   java_opts = "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -Xmx160m"
 
   # Keycloak is only reached from inside the task, so its keys come over localhost.
@@ -56,7 +56,7 @@ locals {
     # The API of the web app. Listens on 127.0.0.1 by default.
     marketplace-service = {
       environment = merge(local.spring_env, {
-        DB_URL       = "jdbc:postgresql://${local.platform.db_host}:5432/fresveg_db?sslmode=require"
+        DB_URL       = "jdbc:postgresql://${local.platform.db_host}:5432/farmforus_db?sslmode=require"
         DB_POOL_SIZE = "5"
         SITE_URL     = local.site_url
         KEYCLOAK_URL = "http://localhost:8180"
@@ -79,9 +79,9 @@ locals {
     image     = "${local.app.image_urls["db-bootstrap"]}:${var.image_tag}"
     essential = false
     environment = [
-      { name = "PGDATABASE", value = "fresveg" },
+      { name = "PGDATABASE", value = "farmforus" },
       { name = "PGHOST", value = local.platform.db_host },
-      { name = "PGUSER", value = "fresveg_admin" },
+      { name = "PGUSER", value = "farmforus_admin" },
     ]
     secrets = concat(
       [{ name = "PGPASSWORD", valueFrom = local.app.db_admin_password_arn }],

@@ -26,8 +26,10 @@ echo "Preparing the marketplace database"
 psql -v ON_ERROR_STOP=1 -q <<'SQL'
 SELECT 'CREATE ROLE fresveg_web LOGIN'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fresveg_web') \gexec
-SELECT 'CREATE DATABASE fresveg_db OWNER fresveg_web'
-WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'fresveg_db') \gexec
+GRANT fresveg_web TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;
+-- template1, the default, cannot be copied while anything is connected to it.
+SELECT 'CREATE DATABASE farmforus_db OWNER fresveg_web TEMPLATE template0'
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'farmforus_db') \gexec
 SQL
 
 # ROLE_PW_account sets the password of fresveg_account, and so on.
