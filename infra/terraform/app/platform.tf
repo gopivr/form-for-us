@@ -1,3 +1,10 @@
+# The shared parts, written by the platform (gopivr/aws-platform).
+data "aws_ssm_parameter" "platform" {
+  name = "/platform/config"
+}
+
+data "aws_caller_identity" "current" {}
+
 # The zone and the certificate live in their own stack, so that this one can be
 # destroyed and built again.
 data "terraform_remote_state" "dns" {
@@ -8,6 +15,10 @@ data "terraform_remote_state" "dns" {
     key    = "dns.tfstate"
     region = "us-east-1"
   }
+}
+
+locals {
+  platform = jsondecode(data.aws_ssm_parameter.platform.insecure_value)
 }
 
 resource "aws_route53_record" "site" {

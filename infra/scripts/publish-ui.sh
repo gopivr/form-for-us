@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Uploads frontend/dist. Run from the repository root after the build.
 set -euo pipefail
-infra/scripts/tf-init.sh foundation
-outputs=$(terraform -chdir=infra/terraform/foundation output -json)
+infra/scripts/tf-init.sh app
+outputs=$(terraform -chdir=infra/terraform/app output -json)
 bucket=$(jq -r '.ui_bucket.value // empty' <<<"$outputs")
 distribution=$(jq -r '.distribution_id.value // empty' <<<"$outputs")
 if [ -z "$bucket" ] || [ -z "$distribution" ]; then
-  echo "::notice::The infrastructure does not exist yet, so nothing was published. Run the Foundation workflow first."
+  echo "::notice::The infrastructure does not exist yet, so nothing was published. Run the Deploy everything workflow first."
   exit 0
 fi
 

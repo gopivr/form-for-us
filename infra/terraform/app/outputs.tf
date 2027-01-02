@@ -18,9 +18,13 @@ output "distribution_id" {
   value = aws_cloudfront_distribution.main.id
 }
 
+output "db_reset_task" {
+  value = aws_ecs_task_definition.db_reset.arn
+}
+
 # Everything below is read by the backend stack.
-output "db_host" {
-  value = aws_db_instance.main.address
+output "db_admin_password_arn" {
+  value = local.db_admin_password_arn
 }
 
 output "secret_arns" {
@@ -31,16 +35,8 @@ output "image_urls" {
   value = { for k, r in aws_ecr_repository.main : k => r.repository_url }
 }
 
-output "public_subnet_ids" {
-  value = aws_subnet.public[*].id
-}
-
 output "task_security_group_id" {
   value = aws_security_group.tasks.id
-}
-
-output "cluster_name" {
-  value = one(aws_ecs_cluster.main[*].name)
 }
 
 output "discovery_service_arn" {

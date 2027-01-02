@@ -5,7 +5,7 @@ set -eu
 export PGHOST PGUSER PGPASSWORD PGDATABASE
 export PGSSLMODE="${PGSSLMODE:-verify-full}" PGSSLROOTCERT=/usr/local/share/rds.pem
 
-# The RDS master user is not a superuser. Without this setting PostgreSQL 16+
+# The login from the platform is not a superuser. Without this setting PostgreSQL 16+
 # does not let it create schemas on behalf of the roles it has just created.
 export PGOPTIONS="-c createrole_self_grant=set,inherit"
 

@@ -8,9 +8,9 @@
 # an empty database, and about 100 requests per second.
 
 locals {
-  site_url  = "https://${local.foundation.domain_name}"
+  site_url  = "https://${local.app.domain_name}"
   issuer    = "${local.site_url}/realms/fresveg"
-  jdbc_url  = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg"
+  jdbc_url  = "jdbc:postgresql://${local.platform.db_host}:5432/fresveg"
   java_opts = "-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -Xmx160m"
 
   # Keycloak is only reached from inside the task, so its keys come over localhost.
@@ -29,7 +29,7 @@ locals {
         GATEWAY_ALLOWED_ORIGINS = local.site_url
         MARKETPLACE_BASE_URL    = "http://localhost:8086"
       })
-      secrets = { GATEWAY_ORIGIN_SECRET = local.foundation.secret_arns["origin"] }
+      secrets = { GATEWAY_ORIGIN_SECRET = local.app.secret_arns["origin"] }
       health  = { port = 8080, path = "/actuator/health" }
     }
 
@@ -47,8 +47,8 @@ locals {
         JAVA_OPTS_APPEND            = "-XX:-UseG1GC -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
       }
       secrets = {
-        KC_DB_PASSWORD              = local.foundation.secret_arns["db/authorization"]
-        KC_BOOTSTRAP_ADMIN_PASSWORD = local.foundation.secret_arns["keycloak-admin"]
+        KC_DB_PASSWORD              = local.app.secret_arns["db/authorization"]
+        KC_BOOTSTRAP_ADMIN_PASSWORD = local.app.secret_arns["keycloak-admin"]
       }
       health = { port = 9000, path = "/health/ready" }
     }
@@ -56,16 +56,16 @@ locals {
     # The API of the web app. Listens on 127.0.0.1 by default.
     marketplace-service = {
       environment = merge(local.spring_env, {
-        DB_URL       = "jdbc:postgresql://${local.foundation.db_host}:5432/fresveg_db?sslmode=require"
+        DB_URL       = "jdbc:postgresql://${local.platform.db_host}:5432/fresveg_db?sslmode=require"
         DB_POOL_SIZE = "5"
         SITE_URL     = local.site_url
         KEYCLOAK_URL = "http://localhost:8180"
       })
       secrets = merge(
         {
-          DB_PASSWORD             = local.foundation.secret_arns["db/web"]
-          OTP_SECRET              = local.foundation.secret_arns["jwt"]
-          KEYCLOAK_ADMIN_PASSWORD = local.foundation.secret_arns["keycloak-admin"]
+          DB_PASSWORD             = local.app.secret_arns["db/web"]
+          OTP_SECRET              = local.app.secret_arns["jwt"]
+          KEYCLOAK_ADMIN_PASSWORD = local.app.secret_arns["keycloak-admin"]
         },
         { for k, p in aws_ssm_parameter.optional : k => p.arn },
       )
@@ -76,26 +76,26 @@ locals {
   # Creates roles and schemas, then exits. Everything else waits for it.
   bootstrap_container = {
     name      = "db-bootstrap"
-    image     = "${local.foundation.image_urls["db-bootstrap"]}:${var.image_tag}"
+    image     = "${local.app.image_urls["db-bootstrap"]}:${var.image_tag}"
     essential = false
     environment = [
       { name = "PGDATABASE", value = "fresveg" },
-      { name = "PGHOST", value = local.foundation.db_host },
-      { name = "PGUSER", value = "fresveg_master" },
+      { name = "PGHOST", value = local.platform.db_host },
+      { name = "PGUSER", value = "fresveg_admin" },
     ]
     secrets = concat(
-      [{ name = "PGPASSWORD", valueFrom = local.foundation.secret_arns["db/master"] }],
+      [{ name = "PGPASSWORD", valueFrom = local.app.db_admin_password_arn }],
       [
-        for key, arn in local.foundation.secret_arns :
+        for key, arn in local.app.secret_arns :
         { name = "ROLE_PW_${trimprefix(key, "db/")}", valueFrom = arn }
-        if startswith(key, "db/") && key != "db/master"
+        if startswith(key, "db/")
       ],
     )
     logConfiguration = local.log_configuration["db-bootstrap"]
   }
 
   log_configuration = {
-    for name in keys(local.foundation.image_urls) : name => {
+    for name in keys(local.app.image_urls) : name => {
       logDriver = "awslogs"
       options = {
         awslogs-group         = aws_cloudwatch_log_group.main.name
@@ -108,7 +108,7 @@ locals {
   container_definitions = concat([local.bootstrap_container], [
     for name, c in local.containers : {
       name         = name
-      image        = "${local.foundation.image_urls[name]}:${var.image_tag}"
+      image        = "${local.app.image_urls[name]}:${var.image_tag}"
       essential    = true
       environment  = [for k, v in c.environment : { name = k, value = v }]
       secrets      = [for k, v in c.secrets : { name = k, valueFrom = v }]

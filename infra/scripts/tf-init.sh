@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tf-init.sh dns|foundation|backend
+# Usage: tf-init.sh dns|app|backend
 set -euo pipefail
 stack="$1"
 account=$(aws sts get-caller-identity --query Account --output text)

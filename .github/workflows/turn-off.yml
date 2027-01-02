@@ -1,10 +1,9 @@
 name: Turn off
 
-# Turns the environment off and keeps all data. Removes the Fargate services and the ECS
-# cluster, and stops the database. Route 53, the certificate, the network, API
-# Gateway (free while unused), the database contents, the images and the UI files
-# stay.
-# Run the Foundation workflow to turn everything back on.
+# Turns the app off and keeps all data: removes the Fargate service and takes the
+# API offline. To also stop the shared database, run Turn off in the platform
+# repository (gopivr/aws-platform) afterwards.
+# Run the Deploy everything workflow to turn the app back on.
 on:
   workflow_dispatch:
     inputs:
@@ -27,8 +26,6 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
-      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
-      TF_VAR_db_backup_days: ${{ vars.DB_BACKUP_DAYS || '7' }}
     steps:
       - name: Check confirmation
         env:
@@ -49,13 +46,11 @@ jobs:
           role-duration-seconds: 7200
           aws-region: us-east-1
 
-      - name: Remove the Fargate services
+      - name: Remove the Fargate service
         run: infra/scripts/destroy-backend.sh
-      - name: Take the API offline and remove the cluster
+      - name: Take the API offline
         env:
           TF_VAR_running: "false"
         run: |
-          infra/scripts/tf-init.sh foundation
-          terraform -chdir=infra/terraform/foundation apply -auto-approve -lock-timeout=10m
-      - name: Stop the database
-        run: infra/scripts/db.sh stop
+          infra/scripts/tf-init.sh app
+          terraform -chdir=infra/terraform/app apply -auto-approve -lock-timeout=10m
