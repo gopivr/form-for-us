@@ -1,7 +1,7 @@
 # AWS deployment
 
-Terraform and GitHub Actions for running FresVeg on AWS in `us-east-1`. The network, ECS cluster, database server and main
-domain are shared with other apps and live in [gopivr/aws-platform](https://github.com/gopivr/aws-platform).
+Terraform and GitHub Actions for running FresVeg on AWS in `us-east-1`. The network, ECS cluster, database server and
+domains are shared with other apps and live in [gopivr/aws-platform](https://github.com/gopivr/aws-platform).
 This repository only creates FresVeg's own parts.
 
 | Workflow | What it does | Runs |
@@ -45,12 +45,12 @@ flowchart LR
    | Variable | Value |
    | --- | --- |
    | `AWS_ROLE_ARN` | The value from step 2. It is not the same as the platform's. |
-   | `DOMAIN_NAME` | The platform's main domain, such as `example.com`, or a name below it, such as `shop.example.com` |
+   | `DOMAIN_NAME` | One of the platform's domains, such as `example.com`, or a name below one, such as `shop.example.com` |
 
    And, optionally, these **secrets**: `PAYSTACK_SECRET_KEY`, and `NOTIFY_WEBHOOK_URL` (a service that delivers
    verification codes by email or SMS; without it, password reset does not work).
-4. **Run the Deploy everything workflow.** A name below the main domain gets its own Route 53 zone, and the main zone is
-   pointed to it automatically.
+4. **Run the Deploy everything workflow.** A name below a domain, such as `shop.example.com`, gets its own Route 53
+   zone, and the zone of the domain is pointed to it automatically.
 5. **Make yourself administrator.** Register on the site, open a shell in the container (see Troubleshooting) and run
    `java -jar app.jar --make-admin=you@example.com`. You can appoint more administrators on the admin page.
 6. **For online payment,** set the webhook address in the Paystack dashboard to

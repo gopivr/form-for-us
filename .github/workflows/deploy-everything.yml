@@ -67,6 +67,8 @@ jobs:
 
       - name: Check the platform
         run: infra/scripts/check-platform.sh
+      - name: Check that the domain points to AWS
+        run: infra/scripts/check-dns.sh
       - name: Create the DNS records and the certificate
         run: |
           infra/scripts/tf-init.sh dns
