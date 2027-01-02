@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 infra/scripts/tf-init.sh backend
-TF_VAR_state_bucket="fresveg-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+TF_VAR_state_bucket="farmforus-tfstate-$(aws sts get-caller-identity --query Account --output text)"
 export TF_VAR_state_bucket TF_VAR_image_tag=unused
 
 if [ -n "$(terraform -chdir=infra/terraform/backend state list)" ]; then

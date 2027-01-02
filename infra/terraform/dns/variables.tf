@@ -1,6 +1,6 @@
 variable "project" {
   type    = string
-  default = "fresveg"
+  default = "farmforus"
 }
 
 variable "domain_name" {

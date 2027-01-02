@@ -1,7 +1,7 @@
 variable "project" {
   description = "Name of this app on the platform, and prefix for resource names."
   type        = string
-  default     = "fresveg"
+  default     = "farmforus"
 }
 
 variable "domain_name" {

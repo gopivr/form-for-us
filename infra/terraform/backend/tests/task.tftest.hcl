@@ -23,9 +23,9 @@ override_data {
   values = {
     outputs = {
       domain_name           = "shop.example.com"
-      db_admin_password_arn = "arn:aws:ssm:us-east-1:123456789012:parameter/fresveg/database-admin-password"
+      db_admin_password_arn = "arn:aws:ssm:us-east-1:123456789012:parameter/farmforus/database-admin-password"
       secret_arns = {
-        for k in ["db/authorization", "db/web", "keycloak-admin", "jwt", "origin"] : k => "arn:aws:ssm:us-east-1:123456789012:parameter/fresveg/${k}"
+        for k in ["db/authorization", "db/web", "keycloak-admin", "jwt", "origin"] : k => "arn:aws:ssm:us-east-1:123456789012:parameter/farmforus/${k}"
       }
       image_urls = {
         for k in ["db-bootstrap", "keycloak", "marketplace-service", "api-gateway"] : k => "registry/${k}"
