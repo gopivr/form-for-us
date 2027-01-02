@@ -637,7 +637,6 @@ export default function Marketplace({
               { id: "analytics", label: "Analytics & Revenue", icon: BarChart2 },
               { id: "earnings", label: "Earnings & Payouts", icon: DollarSign },
               { id: "bank", label: "Bank Details", icon: Landmark },
-              { id: "farm_subscription", label: "Farm Subscription", icon: Crown },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = isHost && viewer && tab === "OwnerPanel"
@@ -795,7 +794,29 @@ export default function Marketplace({
   }{tab === "Saved" && <><Heading title="Saved farms" text="Your favorite farm visits and overnight stays." />{data.farms.some((f) => savedFarms.includes(f.id)) ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.farms.filter((f) => savedFarms.includes(f.id)).map((farm) => <FarmVisitCard key={farm.id} farm={farm} saved onOpen={() => openFarm(farm.id)} onToggleSave={() => toggleSaved(farm.id)} />)}</div> : <Empty icon={Heart} title="No saved farms yet" text="Tap the heart on any farm visit or stay to save it here." action="Explore Farm Visits" onAction={() => go("Farm Visits")} />}</>}{
     /* BOOKINGS */
   }{tab === "Bookings" && <><Heading title={isHost ? "Guest bookings" : "My bookings"} text="Manage your farm visits and overnight stay requests." action="Refresh" onAction={() => void reload()} />{viewer ? renderBookings() : <Empty icon={CalendarDays} title="Sign in to see your bookings" text="Your farm visit and stay requests are linked to your account." action="Sign in" onAction={() => signIn()} />}</>}{
-  }{tab === "OwnerPanel" && viewer && isHost && <OwnerProfilePanel embedded controlledTab={ownerTab} onControlledTabChange={setOwnerTab} />}{
+  }{tab === "OwnerPanel" && viewer && isHost && (["analytics", "earnings", "bank"].includes(ownerTab) ? (
+    <div className="flex min-h-[420px] flex-col items-center justify-center rounded-[28px] border border-line bg-white px-6 py-16 text-center shadow-[0_8px_30px_#0b3b1e0a]">
+      <span className="grid size-16 place-items-center rounded-2xl bg-[#EEF4EB] text-brand">
+        {ownerTab === "analytics" ? <BarChart2 size={30} /> : ownerTab === "earnings" ? <DollarSign size={30} /> : <Landmark size={30} />}
+      </span>
+      <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 text-xs font-extrabold tracking-wide text-amber-800 uppercase">
+        Under Construction
+      </span>
+      <h2 className="mt-3 font-display text-2xl font-bold tracking-[-.03em] text-ink sm:text-3xl">
+        {ownerTab === "analytics" ? "Analytics & Revenue" : ownerTab === "earnings" ? "Earnings & Payouts" : "Bank Details"}
+      </h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+        This feature is currently under construction and will be updated in a future release. Thank you for your patience!
+      </p>
+      <button
+        type="button"
+        onClick={() => setOwnerTab("farms")}
+        className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-extrabold text-white transition hover:bg-forest"
+      >
+        <ArrowLeft size={16} /> Back to My Farms
+      </button>
+    </div>
+  ) : <OwnerProfilePanel embedded controlledTab={ownerTab} onControlledTabChange={setOwnerTab} />)}{
     /* HOST DASHBOARD */
   }{tab === "Dashboard" && viewer && isHost && <><div className="mb-6 rounded-3xl bg-forest p-6 text-white sm:p-9"><p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#bff1c9]"><Sprout size={18} /> {viewer.role === "hub_owner" ? "Produce Hub Owner workspace" : "Farm Owner workspace"}
                 {demoMode && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-[#e6faea]">Demo Account</span>}</p><h1 className="mt-2 text-4xl font-bold tracking-tight">Hello, {viewer.name.split(" ")[0]}.</h1><p className="mt-2 text-sm text-[#e9f8ec]">{viewer.approved ? "Manage your farms, overnight stays, and customer bookings." : "Complete your details to unlock your workspace."}</p></div>{!viewer.approved ? <Empty icon={BadgeCheck} title={viewer.application ? "Application pending" : "Verification required"} text="Submit your farm details from your Profile to get approved." action="Application details" onAction={() => go("Profile")} /> : <><div className="grid gap-3 sm:grid-cols-3">{[

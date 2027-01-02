@@ -101,20 +101,6 @@ export default function ProfileTabsNav({
                     >
                         <Landmark size={16} /> Bank Details
                     </button>
-
-                    <button
-                        onClick={() => {
-                            setActiveTab('farm_subscription');
-                            setSearchParams({ tab: 'farm_subscription' });
-                        }}
-                        className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer font-headings ${
-                            activeTab === 'farm_subscription'
-                                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
-                                : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                        <Crown size={16} /> Farm Subscription
-                    </button>
                 </>
             )}
 

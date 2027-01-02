@@ -2269,16 +2269,6 @@ export default function Profile({ embedded = false, controlledTab = null, onCont
                                             <Landmark size={18} />
                                             Bank Details
                                         </button>
-                                        <button
-                                            onClick={() => handleTabChange('farm_subscription')}
-                                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all text-sm text-left ${activeTab === 'farm_subscription'
-                                                ? 'bg-gradient-to-r from-[#0e9f7e] to-[#087c53] text-white shadow-[0_8px_20px_#087c5338]'
-                                                : 'text-[#334652] hover:bg-[#f6f9f5] hover:text-[#064e3b]'
-                                                }`}
-                                        >
-                                            <Crown size={18} />
-                                            Farm Subscription
-                                        </button>
                                     </>
                                 )}
                             </>
