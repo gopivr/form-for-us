@@ -1,7 +1,7 @@
 # Runs without an AWS account: terraform test
 mock_provider "aws" {
   mock_data "aws_ssm_parameter" {
-    defaults = { insecure_value = "{\"domain\":\"example.com\",\"zone_id\":\"ZMAIN\"}" }
+    defaults = { insecure_value = "{\"zones\":{\"example.com\":{\"zone_id\":\"ZMAIN\"},\"eu.example.com\":{\"zone_id\":\"ZEU\"},\"example.in\":{\"zone_id\":\"ZIN\"}}}" }
   }
   mock_resource "aws_route53_zone" {
     defaults = { zone_id = "ZOWN", name_servers = ["ns-1.awsdns.com", "ns-2.awsdns.com"] }
@@ -28,7 +28,7 @@ run "own_zone" {
   }
   assert {
     condition     = aws_route53_record.name_servers[0].zone_id == "ZMAIN" && length(aws_route53_record.name_servers[0].records) == 2
-    error_message = "The main zone must point to the site's own name servers."
+    error_message = "The platform's zone must point to the site's own name servers."
   }
   assert {
     condition     = output.zone_id == "ZOWN" && aws_route53_record.certificate.zone_id == "ZOWN"
@@ -40,14 +40,36 @@ run "own_zone" {
   }
 }
 
-run "main_domain" {
+run "domain_itself" {
   state_key = "main"
   variables {
     domain_name = "example.com"
   }
   assert {
     condition     = length(aws_route53_zone.main) == 0 && output.zone_id == "ZMAIN"
-    error_message = "A site on the main domain uses the main zone."
+    error_message = "A site on the domain itself uses the platform's zone."
+  }
+}
+
+run "second_domain" {
+  state_key = "second"
+  variables {
+    domain_name = "example.in"
+  }
+  assert {
+    condition     = length(aws_route53_zone.main) == 0 && output.zone_id == "ZIN"
+    error_message = "Each site uses the zone of its own domain."
+  }
+}
+
+run "closest_domain" {
+  state_key = "closest"
+  variables {
+    domain_name = "shop.eu.example.com"
+  }
+  assert {
+    condition     = aws_route53_record.name_servers[0].zone_id == "ZEU"
+    error_message = "The closest domain above the site must point to it."
   }
 }
 
@@ -57,5 +79,5 @@ run "foreign_domain" {
   variables {
     domain_name = "other.org"
   }
-  expect_failures = [aws_route53_zone.main]
+  expect_failures = [data.aws_ssm_parameter.platform_dns]
 }

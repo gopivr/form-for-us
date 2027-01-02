@@ -4,15 +4,30 @@
 # Written by the platform (gopivr/aws-platform).
 data "aws_ssm_parameter" "platform_dns" {
   name = "/platform/dns"
+
+  lifecycle {
+    postcondition {
+      condition = anytrue([
+        for d in keys(jsondecode(self.insecure_value).zones) : var.domain_name == d || endswith(var.domain_name, ".${d}")
+      ])
+      error_message = "The platform has no domain for ${var.domain_name}."
+    }
+  }
 }
 
 locals {
-  platform = jsondecode(data.aws_ssm_parameter.platform_dns.insecure_value)
+  platform_zones = jsondecode(data.aws_ssm_parameter.platform_dns.insecure_value).zones
 
-  # A site on the main domain uses the main zone. Any other site gets a zone with
-  # its own name servers, and the main zone points to it.
-  own_zone = var.domain_name != local.platform.domain
-  zone_id  = local.own_zone ? aws_route53_zone.main[0].zone_id : local.platform.zone_id
+  # The domain of the platform that this site belongs to. If one is below
+  # another, the closest one, which has the longest name.
+  matches        = [for d in keys(local.platform_zones) : d if var.domain_name == d || endswith(var.domain_name, ".${d}")]
+  parent         = one([for d in local.matches : d if length(d) == max([for m in local.matches : length(m)]...)])
+  parent_zone_id = local.platform_zones[local.parent].zone_id
+
+  # A site on the domain itself uses the platform's zone. Any other site gets a
+  # zone with its own name servers, and the platform's zone points to it.
+  own_zone = var.domain_name != local.parent
+  zone_id  = local.own_zone ? aws_route53_zone.main[0].zone_id : local.parent_zone_id
 }
 
 resource "aws_route53_zone" "main" {
@@ -22,18 +37,13 @@ resource "aws_route53_zone" "main" {
 
   lifecycle {
     prevent_destroy = true
-
-    precondition {
-      condition     = endswith(var.domain_name, ".${local.platform.domain}")
-      error_message = "DOMAIN_NAME must be ${local.platform.domain} or a name below it."
-    }
   }
 }
 
 resource "aws_route53_record" "name_servers" {
   count = local.own_zone ? 1 : 0
 
-  zone_id = local.platform.zone_id
+  zone_id = local.parent_zone_id
   name    = var.domain_name
   type    = "NS"
   records = aws_route53_zone.main[0].name_servers

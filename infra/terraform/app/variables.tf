@@ -5,7 +5,7 @@ variable "project" {
 }
 
 variable "domain_name" {
-  description = "Domain the site is served from: the platform's domain or a name below it."
+  description = "Domain the site is served from: a domain of the platform or a name below one."
   type        = string
 }
 
