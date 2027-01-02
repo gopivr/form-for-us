@@ -128,9 +128,9 @@ export function SectionHeroCarousel({
           ))}
         </div>
 
-        {/* Rich bottom-left gradient scrim for crisp text legibility */}
-        <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#051f15]/90 via-[#051f15]/35 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-full sm:w-[75%] bg-gradient-to-r from-[#051f15]/70 via-[#051f15]/25 to-transparent" />
+        {/* Subtle bottom-left gradient scrim for crisp text legibility */}
+        <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#051f15]/68 via-[#051f15]/20 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-full sm:w-[65%] bg-gradient-to-r from-[#051f15]/45 via-[#051f15]/12 to-transparent" />
 
         {/* Top-left badges */}
         <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 sm:top-4 sm:left-4">
@@ -235,11 +235,11 @@ const visitFarmSlides = [
     position: 'object-[center_15%]',
   },
   {
-    image: '/farmforus/visit-hero-farm.webp',
+    image: '/farmforus/visit-cycle-2.jpg',
     badge: 'Step 2 · Meet the Farmer',
     title: 'Connect With Local Indian Growers.',
     subtitle: 'Meet the farmers who cultivate your food and learn their stories right in the sunlit green fields.',
-    position: 'object-center',
+    position: 'object-[center_20%]',
   },
   {
     image: '/farmforus/visit-cycle-3.jpg',
@@ -521,7 +521,7 @@ export function HomeHero({ onVisitFarms, onFarmStays, onProduceHubs }) {
                 sizes="(max-width: 1024px) 100vw, 1280px"
                 className="pointer-events-none select-none object-cover object-center"
               />
-              <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#062a20]/95 via-[#082b20]/[0.72] to-[#081f17]/15 sm:from-[#08281f]/[0.88] sm:via-[#08271c]/35 sm:to-transparent" />
+              <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#062a20]/75 via-[#082b20]/45 to-transparent sm:from-[#08281f]/65 sm:via-[#08271c]/22 sm:to-transparent" />
               <div className="relative z-10 max-w-[650px] px-6 py-9 sm:px-12">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#b3eec3]/45 bg-[#123d2a]/90 px-3.5 py-1.5 text-xs font-extrabold tracking-[.13em] text-[#cef5d8] uppercase">
                   <BadgeIcon size={13} /> {s.badge}
