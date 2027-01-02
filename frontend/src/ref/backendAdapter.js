@@ -276,6 +276,8 @@ function normalizeBooking(b) {
     totalAmount: Number(b.totalAmount ?? b.amount ?? 0),
     paymentMethod: b.paymentMethod || '',
     paymentStatus: b.paymentStatus || '',
+    cancellationReason: b.cancellationReason || b.cancellation_reason || '',
+    cancelledAt: b.cancelledAt || b.cancelled_at || null,
     timeSlot: b.timeSlot || '',
     notes: b.notes || b.specialRequests || '',
     createdAt: b.createdAt || '',
@@ -477,7 +479,9 @@ export function createBackendAdapter() {
       }
 
       if (action === 'booking-state') {
-        if (payload.state === 'Cancelled' || payload.state === 'Declined') {
+        if (payload.state === 'Cancelled') {
+          await api.cancelFarmBooking(payload.id, payload.reason || 'Cancelled by customer')
+        } else if (payload.state === 'Declined') {
           await api.deleteFarmBooking(payload.id)
         }
         return { ok: true }

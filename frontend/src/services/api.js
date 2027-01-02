@@ -224,6 +224,10 @@ export const api = {
   deleteFarm: (id) => request(`/api/farms/${id}`, { method: 'DELETE' }),
   getFarmBookings: () => request('/api/farms/bookings/all').catch(() => []),
   createFarmBooking: (bookingData) => request('/api/farms/bookings', { method: 'POST', body: JSON.stringify(bookingData) }),
+  cancelFarmBooking: (bookingId, reason) => request(`/api/farms/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
   deleteFarmBooking: (bookingId) => request(`/api/farms/bookings/${bookingId}`, { method: 'DELETE' }),
   getFarmReviews: (farmId) => request(`/api/farms/${farmId}/reviews`).catch(() => []),
   createFarmReview: (reviewData) => request(`/api/farms/${reviewData.farmId || reviewData.farm_id}/reviews`, { method: 'POST', body: JSON.stringify(reviewData) }),

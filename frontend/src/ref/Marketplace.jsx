@@ -176,23 +176,33 @@ export default function Marketplace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const savedNav = (() => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem("farmforus:navState") ?? "null");
+      return raw && typeof raw === "object" ? raw : null;
+    } catch {
+      return null;
+    }
+  })();
   const startHost = initialRole === "vendor" || initialRole === "farm_owner" || initialRole === "hub_owner";
-  const [tab, setTab] = useState(startHost ? "Dashboard" : "Home");
-  const [ownerTab, setOwnerTab] = useState("details");
+  const [tab, setTab] = useState(savedNav?.tab || (startHost ? "Dashboard" : "Home"));
+  const [ownerTab, setOwnerTab] = useState(savedNav?.ownerTab || "details");
   const [history, setHistory] = useState([]);
-  const [activeFarmId, setActiveFarmId] = useState("");
-  const [activeStayFarmId, setActiveStayFarmId] = useState("");
-  const [activeHubId, setActiveHubId] = useState("");
-  const [focusStays, setFocusStays] = useState(false);
+  const [activeFarmId, setActiveFarmId] = useState(savedNav?.activeFarmId || "");
+  const [activeStayFarmId, setActiveStayFarmId] = useState(savedNav?.activeStayFarmId || "");
+  const [activeHubId, setActiveHubId] = useState(savedNav?.activeHubId || "");
+  const [focusStays, setFocusStays] = useState(Boolean(savedNav?.focusStays));
   const [modal, setModal] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [selectedBooking, setSelectedBooking] = useState(null);
-  const [search, setSearch] = useState("");
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [search, setSearch] = useState(savedNav?.search || "");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchBoxRef = useRef(null);
-  const [visitFilter, setVisitFilter] = useState("All");
-  const [stayFilter, setStayFilter] = useState("All");
+  const [visitFilter, setVisitFilter] = useState(savedNav?.visitFilter || "All");
+  const [stayFilter, setStayFilter] = useState(savedNav?.stayFilter || "All");
   const [area, setArea] = useState(areas[0]);
   const [localOnly, setLocalOnly] = useState(false);
   const [openOnly, setOpenOnly] = useState(false);
@@ -224,6 +234,25 @@ export default function Marketplace({
       setLoading(false);
     }
   }, [preview]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        "farmforus:navState",
+        JSON.stringify({
+          tab,
+          ownerTab,
+          activeFarmId,
+          activeStayFarmId,
+          activeHubId,
+          focusStays,
+          search,
+          visitFilter,
+          stayFilter,
+        })
+      );
+    } catch {
+    }
+  }, [tab, ownerTab, activeFarmId, activeStayFarmId, activeHubId, focusStays, search, visitFilter, stayFilter]);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -514,7 +543,7 @@ export default function Marketplace({
     className="flex min-h-10 min-w-0 max-w-full items-center gap-1.5 rounded-xl px-1.5 text-left text-forest hover:bg-mint sm:gap-2 sm:px-2"
     onClick={() => open("location")}
   ><MapPin size={18} className="shrink-0 text-brand" /><span className="min-w-0"><span className="block text-[10px] leading-tight font-bold text-muted sm:text-xs">Location</span><span className="block truncate text-xs leading-tight font-extrabold sm:text-sm">{area}</span></span><ChevronDown size={14} className="shrink-0" /></button>;
-  return <div className="min-h-screen w-full overflow-x-clip bg-white pb-[80px] text-ink lg:pb-0">{
+  return <div className="min-h-screen w-full overflow-x-clip bg-white text-ink">{
     /* Top announcement bar — scrolls away */
   }<div className="bg-[#073c2c] text-white"><div className={`${wrap} flex min-h-9 items-center justify-center gap-4 py-1.5 text-center text-xs font-bold sm:justify-between`}><span className="hidden items-center gap-2 sm:inline-flex"><Sprout size={14} className="text-[#abedba]" /> Real farms. Peaceful stays.
           </span><span className="inline-flex items-center gap-2"><span className="size-1.5 rounded-full bg-[#a2efb0]" /> Farm visits &amp; countryside stays
@@ -581,14 +610,14 @@ export default function Marketplace({
     aria-current={tab === "Hubs" || tab === "Hub" ? "page" : void 0}
     className={`flex min-h-[50px] items-center gap-2 border-b-[3px] pt-[3px] text-sm font-extrabold ${tab === "Hubs" || tab === "Hub" ? "border-brand text-brand" : "border-transparent text-muted hover:text-brand"}`}
   ><Building2 size={17} />
-                    Produce Hub
+                    Storage Hub
                   </button><button
     type="button"
     onClick={() => go("Bookings", false)}
     aria-current={tab === "Bookings" ? "page" : void 0}
     className={`flex min-h-[50px] items-center gap-2 border-b-[3px] pt-[3px] text-sm font-extrabold ${tab === "Bookings" ? "border-brand text-brand" : "border-transparent text-muted hover:text-brand"}`}
   ><CalendarDays size={17} />
-                    Bookings
+                    My Bookings
                   </button></>}</nav><div className="flex items-center gap-3"><button type="button" onClick={() => open("support")} className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-brand"><CircleHelp size={16} /> Need help?
               </button><button type="button" className={iconButton} onClick={() => open("notifications")} aria-label="Booking updates"><Bell size={19} /></button></div></div></div></header><main className={`${wrap} min-h-[60vh] ${tab === "Home" || tab === "Farm Visits" || tab === "Farm Stays" || tab === "Hubs" || tab === "Farm" || tab === "Stay" || showBackBar ? "pt-4 sm:pt-6" : "pt-7 sm:pt-10"} pb-12`}>
     <div className={isHost && viewer ? "grid gap-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start" : ""}>
@@ -658,13 +687,13 @@ export default function Marketplace({
     viewer ? <OwnerProfilePanel embedded controlledTab={ownerTab} onControlledTabChange={setOwnerTab} /> : <FarmLoader label="Loading farmforus..." compact />
   }</>}{
     /* HOME */
-  }{tab === "Home" && customer && <><HomeHero onVisitFarms={() => go("Farm Visits")} onFarmStays={() => go("Farm Stays")} />{
+  }{tab === "Home" && customer && <><HomeHero onVisitFarms={() => go("Farm Visits")} onFarmStays={() => go("Farm Stays")} onProduceHubs={() => go("Hubs")} />{
     /* Two core experience cards */
   }<section className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 sm:gap-5"><button
     type="button"
     onClick={() => go("Farm Visits")}
     className="group flex items-center gap-4 rounded-[22px] border border-line bg-mint/50 p-5 text-left transition hover:border-brand hover:bg-mint"
-  ><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-sm"><Trees size={26} /></span><span className="min-w-0 flex-1"><strong className="block font-display text-2xl font-bold text-forest">Farm Visits</strong><span className="mt-0.5 block text-sm text-muted">Free &amp; paid day tours, fruit picking &amp; activities</span></span><ArrowRight size={20} className="shrink-0 text-brand transition-transform group-hover:translate-x-1" /></button><button
+  ><span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-sm"><Trees size={26} /></span><span className="min-w-0 flex-1"><strong className="block font-display text-2xl font-bold text-forest">Visit Farms</strong><span className="mt-0.5 block text-sm text-muted">Free &amp; paid day tours, fruit picking &amp; activities</span></span><ArrowRight size={20} className="shrink-0 text-brand transition-transform group-hover:translate-x-1" /></button><button
     type="button"
     onClick={() => go("Farm Stays")}
     className="group flex items-center gap-4 rounded-[22px] border border-line bg-[#f4f8f5] p-5 text-left transition hover:border-brand hover:bg-mint"
@@ -792,24 +821,9 @@ export default function Marketplace({
     onOpenModal={(target) => open(target)}
     onSaveProfile={(name, address) => save({ action: "profile", name, address }, "Profile saved")}
     onSaveApplication={(application) => save({ action: "application", application }, "Application saved")}
-    onLogout={() => void save({ action: "logout" }, "Signed out", () => onAuth ? onAuth("customer", "login", true) : go("Home", true))}
-  />}{error && !modal && <p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-sm font-bold text-[#863817]">{error}</p>}</div></div></main><footer className="border-t border-line bg-field"><div className={`${wrap} flex flex-wrap items-center justify-between gap-4 py-7`}><button type="button" onClick={() => go(homeTab, true)} aria-label="farmforus home"><Logo /></button><p className="text-sm text-muted">Farm Visits → Stay in Nature → Connect With Growers</p><button type="button" className={outline} onClick={() => open("partners")}>List your farm <ArrowUpRight size={16} /></button></div></footer>{
-    /* Mobile bottom navigation */
-  }<nav
-    aria-label={`${isHost ? "Owner" : "Customer"} navigation`}
-    className={`fixed inset-x-0 bottom-0 z-20 grid border-t border-line bg-white px-0.5 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] shadow-[0_-3px_20px_#122b1710] lg:hidden ${isHost ? "grid-cols-4" : "grid-cols-5"}`}
-  >{navItems.map((item) => {
-    const Icon = tabIcons[item];
-    const isActive = tab === item || tab === "Farm" && item === "Farm Visits" || tab === "Stay" && item === "Farm Stays";
-    return <button
-      key={item}
-      type="button"
-      aria-current={isActive ? "page" : void 0}
-      onClick={() => go(item, true)}
-      className={`relative flex min-h-[59px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[10px] font-extrabold sm:text-[11px] ${isActive ? "text-brand" : "text-muted"}`}
-    ><span className={`relative grid h-7 min-w-9 place-items-center rounded-full sm:min-w-10 ${isActive ? "bg-mint" : ""}`}><Icon size={18} /></span><span className="max-w-full truncate">{item}</span></button>;
-  })}</nav>{notice && <div role="status" className="fixed right-4 bottom-[82px] z-30 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white shadow-lg lg:bottom-5"><Check size={17} /> {notice}</div>}{
-  }{selectedBooking && <Dialog title="Booking & Customer Details" close={() => setSelectedBooking(null)}><div className="grid gap-4"><div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-field p-4"><div className="min-w-0"><p className="text-[11px] font-extrabold tracking-wide text-brand uppercase">Farm</p><h3 className="truncate font-display text-xl font-bold text-forest">{selectedBooking.farmName || selectedBooking.name}</h3><p className="mt-0.5 text-xs font-semibold text-muted">Ref: {selectedBooking.id}</p></div>{selectedBooking.state !== "Confirmed" && <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${bookingStatusClass(selectedBooking.state)}`}>{selectedBooking.state}</span>}</div><div className="rounded-2xl border border-line bg-white p-4 space-y-3"><p className="text-[11px] font-extrabold tracking-wide text-muted uppercase">Customer Details</p><div className="flex items-center gap-3">{selectedBooking.customerImage ? <img src={selectedBooking.customerImage} alt={selectedBooking.customerName || "Customer"} className="size-12 shrink-0 rounded-full object-cover border border-line" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mint font-display text-sm font-extrabold text-forest">{String(selectedBooking.customerName || "CU").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "CU"}</span>}<div className="min-w-0 flex-1"><strong className="block truncate font-display text-base font-bold text-ink">{selectedBooking.customerName || "Customer"}</strong>{selectedBooking.customerEmail && <a href={`mailto:${selectedBooking.customerEmail}`} className="block truncate text-xs font-bold text-brand hover:underline">{selectedBooking.customerEmail}</a>}</div></div><div className="grid gap-1.5 border-t border-line pt-2.5 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-muted font-semibold">Phone</span>{selectedBooking.customerPhone ? <a href={`tel:${selectedBooking.customerPhone}`} className="font-bold text-brand hover:underline">{selectedBooking.customerPhone}</a> : <span className="text-xs font-semibold text-muted">Not provided</span>}</div></div></div><div className="grid grid-cols-2 gap-2.5 text-sm"><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Visit Date</p><p className="mt-0.5 font-extrabold text-ink">{asDate(selectedBooking.date)}</p></div><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Guests</p><p className="mt-0.5 font-extrabold text-forest">{selectedBooking.guests} Member{selectedBooking.guests !== 1 ? "s" : ""}</p></div>{selectedBooking.timeSlot && <div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Time Slot</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.timeSlot}</p></div>}<div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Stay Option</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.includeStay || selectedBooking.accommodationTitle ? (selectedBooking.accommodationTitle || "Overnight Stay") : "Day Visit Only"}</p></div></div><div className="flex items-center justify-between rounded-2xl bg-mint/60 px-4 py-3 text-sm"><div><p className="text-[10px] font-extrabold text-forest uppercase">Payment</p><p className="text-xs font-semibold text-muted">{selectedBooking.paymentMethod || (selectedBooking.totalAmount > 0 ? "Paid Online" : "Free Entry")}</p></div><strong className="font-display text-xl font-bold text-forest">{selectedBooking.totalAmount > 0 ? money(selectedBooking.totalAmount) : "₹0 (Free)"}</strong></div>{selectedBooking.notes && <div className="rounded-xl border border-line bg-white p-3 text-xs"><p className="font-extrabold text-muted uppercase mb-1">Special Requests / Notes</p><p className="text-ink leading-relaxed">{selectedBooking.notes}</p></div>}{selectedBooking.state === "Requested" && <button type="button" disabled={busy} className={`${outline} w-full`} onClick={() => { void save({ action: "booking-state", id: selectedBooking.id, state: customer ? "Cancelled" : "Declined" }, "Booking updated"); setSelectedBooking(null); }}>{customer ? "Cancel request" : "Decline request"}</button>}<button type="button" className={`${primary} w-full`} onClick={() => setSelectedBooking(null)}>Close</button></div></Dialog>}{
+    onLogout={() => { try { sessionStorage.removeItem("farmforus:navState"); } catch {} void save({ action: "logout" }, "Signed out", () => onAuth ? onAuth("customer", "login", true) : go("Home", true)); }}
+  />}{error && !modal && <p role="alert" className="mt-4 rounded-xl bg-[#fff1e8] p-3 text-sm font-bold text-[#863817]">{error}</p>}</div></div></main><footer className="border-t border-line bg-field"><div className={`${wrap} flex flex-wrap items-center justify-between gap-4 py-7`}><button type="button" onClick={() => go(homeTab, true)} aria-label="farmforus home"><Logo /></button><p className="text-sm text-muted">Farm Visits → Stay in Nature → Connect With Growers</p><button type="button" className={outline} onClick={() => open("partners")}>List your farm <ArrowUpRight size={16} /></button></div></footer>{notice && <div role="status" className="fixed right-4 bottom-5 z-30 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-white shadow-lg"><Check size={17} /> {notice}</div>}{
+  }{selectedBooking && <Dialog title="Booking & Customer Details" close={() => { setSelectedBooking(null); setShowCancelForm(false); setCancelReason(""); }}><div className="grid gap-4"><div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-field p-4"><div className="min-w-0"><p className="text-[11px] font-extrabold tracking-wide text-brand uppercase">Farm</p><h3 className="truncate font-display text-xl font-bold text-forest">{selectedBooking.farmName || selectedBooking.name}</h3><p className="mt-0.5 text-xs font-semibold text-muted">Ref: {selectedBooking.id}</p></div>{selectedBooking.state !== "Confirmed" && <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${bookingStatusClass(selectedBooking.state)}`}>{selectedBooking.state}</span>}</div>{selectedBooking.state === "Cancelled" && <div className="rounded-2xl border border-[#f5c2a8] bg-[#fff5f0] p-4 text-sm"><p className="text-[11px] font-extrabold tracking-wide text-[#9b3d18] uppercase mb-1">Booking Cancelled — Reason</p><p className="font-semibold text-[#773611] leading-relaxed">{selectedBooking.cancellationReason || "Cancelled by customer"}</p></div>}<div className="rounded-2xl border border-line bg-white p-4 space-y-3"><p className="text-[11px] font-extrabold tracking-wide text-muted uppercase">Customer Details</p><div className="flex items-center gap-3">{selectedBooking.customerImage ? <img src={selectedBooking.customerImage} alt={selectedBooking.customerName || "Customer"} className="size-12 shrink-0 rounded-full object-cover border border-line" /> : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-mint font-display text-sm font-extrabold text-forest">{String(selectedBooking.customerName || "CU").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "CU"}</span>}<div className="min-w-0 flex-1"><strong className="block truncate font-display text-base font-bold text-ink">{selectedBooking.customerName || "Customer"}</strong>{selectedBooking.customerEmail && <a href={`mailto:${selectedBooking.customerEmail}`} className="block truncate text-xs font-bold text-brand hover:underline">{selectedBooking.customerEmail}</a>}</div></div><div className="grid gap-1.5 border-t border-line pt-2.5 text-sm"><div className="flex items-center justify-between gap-2"><span className="text-muted font-semibold">Phone</span>{selectedBooking.customerPhone ? <a href={`tel:${selectedBooking.customerPhone}`} className="font-bold text-brand hover:underline">{selectedBooking.customerPhone}</a> : <span className="text-xs font-semibold text-muted">Not provided</span>}</div></div></div><div className="grid grid-cols-2 gap-2.5 text-sm"><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Visit Date</p><p className="mt-0.5 font-extrabold text-ink">{asDate(selectedBooking.date)}</p></div><div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Guests</p><p className="mt-0.5 font-extrabold text-forest">{selectedBooking.guests} Member{selectedBooking.guests !== 1 ? "s" : ""}</p></div>{selectedBooking.timeSlot && <div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Time Slot</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.timeSlot}</p></div>}<div className="rounded-xl border border-line bg-field p-3"><p className="text-[10px] font-extrabold text-muted uppercase">Stay Option</p><p className="mt-0.5 font-extrabold text-ink">{selectedBooking.includeStay || selectedBooking.accommodationTitle ? (selectedBooking.accommodationTitle || "Overnight Stay") : "Day Visit Only"}</p></div></div><div className="flex items-center justify-between rounded-2xl bg-mint/60 px-4 py-3 text-sm"><div><p className="text-[10px] font-extrabold text-forest uppercase">Payment</p><p className="text-xs font-semibold text-muted">{selectedBooking.paymentMethod || (selectedBooking.totalAmount > 0 ? "Paid Online" : "Free Entry")}</p></div><strong className="font-display text-xl font-bold text-forest">{selectedBooking.totalAmount > 0 ? money(selectedBooking.totalAmount) : "₹0 (Free)"}</strong></div>{selectedBooking.notes && <div className="rounded-xl border border-line bg-white p-3 text-xs"><p className="font-extrabold text-muted uppercase mb-1">Special Requests / Notes</p><p className="text-ink leading-relaxed">{selectedBooking.notes}</p></div>}{customer && selectedBooking.state !== "Cancelled" && selectedBooking.state !== "Declined" && (!showCancelForm ? <button type="button" disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#f5c2a8] bg-[#fff5f0] px-4 py-2 text-sm font-extrabold text-[#9b3d18] transition hover:bg-[#ffe8dd]" onClick={() => { setShowCancelForm(true); setCancelReason(""); }}>Cancel Booking</button> : <div className="grid gap-2.5 rounded-2xl border border-[#f5c2a8] bg-[#fff5f0] p-4"><p className="text-xs font-extrabold tracking-wide text-[#9b3d18] uppercase">Reason for Cancellation</p><div className="flex flex-wrap gap-1.5">{["Change of plans", "Weather / Travel issue", "Need a different date", "Personal emergency"].map((preset) => <button key={preset} type="button" onClick={() => setCancelReason(preset)} className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${cancelReason === preset ? "border-[#9b3d18] bg-[#9b3d18] text-white" : "border-[#f0c7b1] bg-white text-[#773611] hover:bg-[#ffe8dd]"}`}>{preset}</button>)}</div><textarea rows={3} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Please enter your reason for cancelling this booking..." className="w-full rounded-xl border border-[#f0c7b1] bg-white p-3 text-sm text-ink placeholder:text-muted focus:border-[#9b3d18] focus:outline-none" /><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => { setShowCancelForm(false); setCancelReason(""); }} className={`${outline} w-full`}>Keep Booking</button><button type="button" disabled={busy || !cancelReason.trim()} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#b93815] px-4 py-2 text-sm font-extrabold text-white transition hover:bg-[#8c270e] disabled:opacity-50" onClick={async () => { const ok = await save({ action: "booking-state", id: selectedBooking.id, state: "Cancelled", reason: cancelReason.trim() }, "Booking cancelled"); if (ok) { setSelectedBooking(null); setShowCancelForm(false); setCancelReason(""); } }}>{busy ? "Cancelling..." : "Confirm Cancel"}</button></div></div>)}{!customer && selectedBooking.state === "Requested" && <button type="button" disabled={busy} className={`${outline} w-full`} onClick={() => { void save({ action: "booking-state", id: selectedBooking.id, state: "Declined" }, "Booking updated"); setSelectedBooking(null); }}>Decline request</button>}<button type="button" className={`${primary} w-full`} onClick={() => { setSelectedBooking(null); setShowCancelForm(false); setCancelReason(""); }}>Close</button></div></Dialog>}{
     /* Slide-in side navigation drawer */
   }<SideDrawer
     id="side-nav-drawer"
@@ -844,7 +858,7 @@ export default function Marketplace({
     onClick={() => go("Hubs", false)}
     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-bold transition-colors ${tab === "Hubs" || tab === "Hub" ? "bg-mint text-forest" : "text-ink hover:bg-field"}`}
   ><Building2 size={18} className={tab === "Hubs" || tab === "Hub" ? "text-brand" : "text-muted"} />
-              Produce Hub
+              Storage Hub
             </button></nav><div className="grid gap-1 border-t border-line pt-4"><p className="px-2.5 pb-1 text-xs font-extrabold tracking-[.14em] text-muted uppercase">Hosts</p><button
     type="button"
     onClick={() => {
