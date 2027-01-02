@@ -1,9 +1,9 @@
 name: Destroy everything
 
-# Deletes the whole environment, INCLUDING ALL DATA: services, database, network,
-# API Gateway, CloudFront, images, passwords and UI files.
-# Only the dns stack stays: the Route 53 zone with its name servers, and the
-# validated certificate. Run the Foundation workflow to build everything again.
+# Deletes this app, INCLUDING ALL ITS DATA: service, databases, API, CloudFront,
+# images, passwords and UI files. The shared platform and other apps are not
+# touched. The dns stack also stays: the certificate, and the site's zone.
+# Run the Deploy everything workflow to build it again.
 # To pause the site and keep its data, use the Turn off workflow.
 on:
   workflow_dispatch:
@@ -11,10 +11,6 @@ on:
       confirm:
         description: Type the domain name of the site to delete everything, including all customer data
         required: true
-      keep_copy:
-        description: Keep a last snapshot of the database
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -31,8 +27,6 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
-      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
-      TF_VAR_db_backup_days: ${{ vars.DB_BACKUP_DAYS || '7' }}
     steps:
       - name: Check confirmation
         env:
@@ -53,23 +47,17 @@ jobs:
           role-duration-seconds: 7200
           aws-region: us-east-1
 
-      - name: Remove the Fargate services
+      - name: Remove the Fargate service
         run: infra/scripts/destroy-backend.sh
-      - name: Delete the infrastructure and the database
-        env:
-          KEEP_COPY: ${{ inputs.keep_copy }}
-        run: infra/scripts/destroy-foundation.sh
+      - name: Delete the data and the infrastructure
+        run: infra/scripts/destroy-app.sh
       - name: Show what is left
         run: |
           infra/scripts/tf-init.sh dns
           {
             echo "## Everything is deleted except DNS"
-            echo "The name servers and the certificate are unchanged:"
+            echo "The zone and the certificate are unchanged:"
             terraform -chdir=infra/terraform/dns output
             echo
-            echo "Database snapshots:"
-            aws rds describe-db-snapshots --snapshot-type manual --output text \
-              --query "DBSnapshots[?DBInstanceIdentifier=='fresveg-db'].[DBSnapshotIdentifier, SnapshotCreateTime]"
-            echo
-            echo "Run the Foundation workflow to build everything again."
+            echo "Run the Deploy everything workflow to build it again."
           } >> "$GITHUB_STEP_SUMMARY"

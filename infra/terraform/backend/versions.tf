@@ -17,7 +17,7 @@ terraform {
   }
 }
 
-# Must match the foundation stack.
+# Must match the platform.
 provider "aws" {
   region = "us-east-1"
 
