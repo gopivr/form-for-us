@@ -148,6 +148,34 @@ public class Bookings {
         notifyOwner(booking);
     }
 
+    @Transactional
+    public Row cancel(User user, String id, String rawReason) {
+        Row booking = byId(id);
+        if (booking == null) {
+            throw ApiException.notFound("Booking");
+        }
+        Row farm = farms.byId(booking.text("farm_id"));
+        if (!user.isAdmin() && !user.id().equals(customer(booking))
+                && (farm == null || !user.id().equals(farm.text("owner")))) {
+            throw ApiException.forbidden();
+        }
+        String reason = rawReason == null ? "" : rawReason.trim();
+        if (reason.isEmpty()) {
+            throw ApiException.badRequest("Please provide a reason for cancelling this booking.");
+        }
+        db.update("""
+                UPDATE farm_bookings
+                SET status = 'cancelled', cancellation_reason = ?, cancelled_at = now()
+                WHERE id = ?""", reason, id);
+        Row updated = byId(id);
+        notifications.send(updated.text("vendor_id"), "farm",
+                "Booking Cancelled by Customer",
+                "%s cancelled their booking for \"%s\" on %s. Reason: %s"
+                        .formatted(updated.text("customer_name", "Customer"), updated.text("farm_name"), updated.text("visit_date"), reason),
+                "/bookings");
+        return updated;
+    }
+
     void delete(User user, String id) {
         Row booking = byId(id);
         if (booking == null) {
@@ -242,7 +270,10 @@ public class Bookings {
                 "customerImage", photo, "customerPhotoUrl", photo,
                 "guests", visitors(booking), "totalPrice", total, "totalAmount", total,
                 "paymentMethod", booking.text("payment_method", "Paystack Online"),
-                "paymentStatus", booking.text("payment_status", "pending"), "createdAt", booking.time("created_at")));
+                "paymentStatus", booking.text("payment_status", "pending"),
+                "cancellationReason", booking.text("cancellation_reason", ""),
+                "cancelledAt", booking.time("cancelled_at"),
+                "createdAt", booking.time("created_at")));
         return json;
     }
 

@@ -175,6 +175,12 @@ public class FarmController {
         return Bookings.json(bookings.book(currentUser.get(), body, null));
     }
 
+    @PostMapping("/bookings/{id}/cancel")
+    Map<String, Object> cancelBooking(@PathVariable String id, @RequestBody(required = false) JsonNode body) {
+        String reason = body == null ? "" : Json.textOr("", body, "reason", "cancellationReason");
+        return Bookings.json(bookings.cancel(currentUser.get(), id, reason));
+    }
+
     @DeleteMapping("/bookings/{id}")
     Map<String, Object> deleteBooking(@PathVariable String id) {
         bookings.delete(currentUser.get(), id);
