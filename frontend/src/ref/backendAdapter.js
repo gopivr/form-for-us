@@ -162,9 +162,18 @@ function normalizeFarm(raw) {
       )
     : []
 
-  const gallery = Array.isArray(raw.gallery) && raw.gallery.length > 0
-    ? raw.gallery.filter((g) => typeof g === 'string' && g.trim())
-    : [raw.image || '/farmforus/farm-visit.webp']
+  const coverImage = pickImageUrl(raw.image, '')
+  const rawGalleryUrls = Array.isArray(raw.gallery)
+    ? raw.gallery
+        .map((g) => (typeof g === 'string' ? g.trim() : pickImageUrl(g, '')))
+        .filter((u) => typeof u === 'string' && u.length > 0)
+    : []
+  const mergedGallery = []
+  if (coverImage) mergedGallery.push(coverImage)
+  rawGalleryUrls.forEach((url) => {
+    if (!mergedGallery.includes(url)) mergedGallery.push(url)
+  })
+  const gallery = mergedGallery.length > 0 ? mergedGallery : ['/farmforus/farm-visit.webp']
 
   const rawAcres = Number(String(raw.acres ?? '').replace(/[^0-9.]/g, ''))
 

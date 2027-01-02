@@ -389,9 +389,9 @@ export default function VendorFarmsTab({
                                                         )}
                                                     </div>
 
-                                                    {/* Photo URL */}
-                                                    <div className="text-left">
-                                                        <label className={labelCls}>Farm Cover Photo</label>
+                                                    {/* Photo URL & Multiple Images */}
+                                                    <div className="text-left space-y-2.5">
+                                                        <label className={labelCls}>Farm Cover Photo &amp; Gallery</label>
                                                         <ImageUploadField
                                                             value={newFarmForm.image}
                                                             onChange={(val) => setNewFarmForm({ ...newFarmForm, image: val })}
@@ -400,6 +400,72 @@ export default function VendorFarmsTab({
                                                             accentColor="emerald"
                                                             id="farm-cover-photo"
                                                         />
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100">
+                                                                <Plus size={13} /> Add Multiple Photos
+                                                                <input
+                                                                    type="file"
+                                                                    accept="image/*"
+                                                                    multiple
+                                                                    className="hidden"
+                                                                    onChange={(e) => {
+                                                                        const files = Array.from(e.target.files || []);
+                                                                        if (!files.length) return;
+                                                                        Promise.all(
+                                                                            files.map(
+                                                                                (file, idx) =>
+                                                                                    new Promise((resolve) => {
+                                                                                        const reader = new FileReader();
+                                                                                        reader.onload = () =>
+                                                                                            resolve({
+                                                                                                id: Date.now() + idx,
+                                                                                                url: reader.result,
+                                                                                                caption: file.name.replace(/\.[^.]+$/, ''),
+                                                                                            });
+                                                                                        reader.onerror = () => resolve(null);
+                                                                                        reader.readAsDataURL(file);
+                                                                                    })
+                                                                            )
+                                                                        ).then((items) => {
+                                                                            const valid = items.filter(Boolean);
+                                                                            if (!valid.length) return;
+                                                                            if (!newFarmForm.image) {
+                                                                                setNewFarmForm((prev) => ({ ...prev, image: valid[0].url }));
+                                                                            }
+                                                                            setFarmGalleryList((prev) => [...prev, ...valid]);
+                                                                        });
+                                                                        e.target.value = '';
+                                                                    }}
+                                                                />
+                                                            </label>
+                                                            {farmGalleryList.length > 0 && (
+                                                                <span className="text-[11px] font-semibold text-slate-500">
+                                                                    {farmGalleryList.length} gallery photo{farmGalleryList.length !== 1 ? 's' : ''} added
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {farmGalleryList.length > 0 && (
+                                                            <div className="flex flex-wrap gap-2 pt-0.5">
+                                                                {farmGalleryList.slice(0, 6).map((g, idx) => (
+                                                                    <div key={g.id || idx} className="relative h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                                                                        <img src={g.url} alt={g.caption || `Photo ${idx + 1}`} className="h-full w-full object-cover" />
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleRemoveGalleryPhoto(idx)}
+                                                                            aria-label="Remove photo"
+                                                                            className="absolute top-0.5 right-0.5 grid h-4 w-4 place-items-center rounded-full bg-rose-600 text-[10px] font-bold text-white shadow hover:bg-rose-700"
+                                                                        >
+                                                                            ×
+                                                                        </button>
+                                                                    </div>
+                                                                ))}
+                                                                {farmGalleryList.length > 6 && (
+                                                                    <span className="grid h-12 w-12 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600">
+                                                                        +{farmGalleryList.length - 6}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
 
