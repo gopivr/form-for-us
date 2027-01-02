@@ -15,7 +15,7 @@ permissions:
   contents: read
   id-token: write
 
-# The workflow name differs when Foundation calls this, which avoids a deadlock.
+# The workflow name differs when Deploy everything calls this, which avoids a deadlock.
 concurrency:
   group: backend-${{ github.workflow }}
 
@@ -37,14 +37,19 @@ jobs:
           role-duration-seconds: 7200
           aws-region: us-east-1
 
-      - name: Check whether the environment is on
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Check whether the app is on
         id: environment
         run: |
-          status=$(aws ecs describe-clusters --clusters fresveg --query 'clusters[0].status' --output text)
-          if [ "$status" = ACTIVE ]; then
+          infra/scripts/tf-init.sh app
+          running=$(terraform -chdir=infra/terraform/app output -json | jq -r '.running.value')
+          if [ "$running" = true ]; then
             echo "on=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::The environment is off, so nothing was deployed. Run the Foundation workflow to turn it on."
+            echo "::notice::The app is off, so nothing was deployed. Run the Deploy everything workflow to turn it on."
           fi
 
       - name: Find images that are not built yet
@@ -77,11 +82,6 @@ jobs:
           # shellcheck disable=SC2086 # one argument per image
           infra/scripts/images.sh build $MISSING
 
-      - uses: hashicorp/setup-terraform@v4
-        if: steps.environment.outputs.on
-        with:
-          terraform_version: 1.17.3
-          terraform_wrapper: false
       - name: Deploy to Fargate
         if: steps.environment.outputs.on
         env:
@@ -90,7 +90,7 @@ jobs:
           TF_VAR_notify_webhook_url: ${{ secrets.NOTIFY_WEBHOOK_URL }}
         run: |
           infra/scripts/tf-init.sh backend
-          TF_VAR_state_bucket="fresveg-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+          TF_VAR_state_bucket="farmforus-tfstate-$(aws sts get-caller-identity --query Account --output text)"
           TF_VAR_image_tag=$(infra/scripts/images.sh tag)
           export TF_VAR_state_bucket TF_VAR_image_tag
           terraform -chdir=infra/terraform/backend apply -auto-approve -lock-timeout=10m

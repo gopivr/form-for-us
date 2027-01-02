@@ -14,14 +14,14 @@ terraform {
 
   # The bucket is passed by infra/scripts/tf-init.sh.
   backend "s3" {
-    key          = "foundation.tfstate"
+    key          = "app.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true
   }
 }
 
-# CloudFront only accepts certificates from us-east-1, so everything lives there.
+# Must match the platform.
 provider "aws" {
   region = "us-east-1"
 

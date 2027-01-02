@@ -1,15 +1,21 @@
-data "terraform_remote_state" "foundation" {
+data "terraform_remote_state" "app" {
   backend = "s3"
 
   config = {
     bucket = var.state_bucket
-    key    = "foundation.tfstate"
+    key    = "app.tfstate"
     region = "us-east-1"
   }
 }
 
+# The shared parts, written by the platform (gopivr/aws-platform).
+data "aws_ssm_parameter" "platform" {
+  name = "/platform/config"
+}
+
 locals {
-  foundation = data.terraform_remote_state.foundation.outputs
+  app      = data.terraform_remote_state.app.outputs
+  platform = jsondecode(data.aws_ssm_parameter.platform.insecure_value)
 
   optional_secrets = {
     PAYSTACK_SECRET_KEY = var.paystack_secret_key
@@ -61,7 +67,8 @@ resource "aws_iam_role_policy" "execution_secrets" {
       Effect = "Allow"
       Action = "ssm:GetParameters"
       Resource = concat(
-        values(local.foundation.secret_arns),
+        values(local.app.secret_arns),
+        [local.app.db_admin_password_arn],
         [for p in aws_ssm_parameter.optional : p.arn],
       )
     }]
@@ -116,7 +123,7 @@ resource "aws_ecs_task_definition" "main" {
 
 resource "aws_ecs_service" "main" {
   name                   = var.project
-  cluster                = local.foundation.cluster_name
+  cluster                = local.platform.cluster_name
   task_definition        = aws_ecs_task_definition.main.arn
   desired_count          = 1
   enable_execute_command = true
@@ -124,19 +131,22 @@ resource "aws_ecs_service" "main" {
 
   wait_for_steady_state = true
 
+  # Required for changing use_spot on a running service.
+  force_new_deployment = true
+
   capacity_provider_strategy {
     capacity_provider = var.use_spot ? "FARGATE_SPOT" : "FARGATE"
     weight            = 1
   }
 
   network_configuration {
-    subnets          = local.foundation.public_subnet_ids
-    security_groups  = [local.foundation.task_security_group_id]
+    subnets          = local.platform.public_subnet_ids
+    security_groups  = [local.app.task_security_group_id, local.platform.db_clients_security_group_id]
     assign_public_ip = true
   }
 
   service_registries {
-    registry_arn   = local.foundation.discovery_service_arn
+    registry_arn   = local.app.discovery_service_arn
     container_name = "api-gateway"
     container_port = 8080
   }

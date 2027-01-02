@@ -1,10 +1,10 @@
 variable "project" {
   type    = string
-  default = "fresveg"
+  default = "farmforus"
 }
 
 variable "state_bucket" {
-  description = "Bucket that holds the foundation state."
+  description = "Bucket that holds the app stack's state."
   type        = string
 }
 

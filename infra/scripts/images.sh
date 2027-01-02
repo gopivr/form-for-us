@@ -16,7 +16,7 @@ case "$1" in
   missing)
     tag=$(image_tag)
     for image in $images; do
-      if ! out=$(aws ecr describe-images --repository-name "fresveg/${image}" --image-ids "imageTag=${tag}" 2>&1); then
+      if ! out=$(aws ecr describe-images --repository-name "farmforus/${image}" --image-ids "imageTag=${tag}" 2>&1); then
         [[ "$out" == *ImageNotFoundException* ]] || { echo "$out" >&2; exit 1; }
         printf '%s ' "$image"
       fi
@@ -33,8 +33,8 @@ case "$1" in
         *) args=(--file infra/docker/java-service.Dockerfile --build-arg "MODULE=${image}" backend) ;;
       esac
       echo "::group::${image}"
-      docker build --tag "${REGISTRY}/fresveg/${image}:${tag}" "${args[@]}"
-      [ "${PUSH:-true}" = false ] || docker push "${REGISTRY}/fresveg/${image}:${tag}"
+      docker build --tag "${REGISTRY}/farmforus/${image}:${tag}" "${args[@]}"
+      [ "${PUSH:-true}" = false ] || docker push "${REGISTRY}/farmforus/${image}:${tag}"
       echo "::endgroup::"
     done
     ;;

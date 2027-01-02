@@ -1,0 +1,64 @@
+name: Destroy everything
+
+# Deletes this app, INCLUDING ALL ITS DATA: service, databases, API, CloudFront,
+# images, passwords and UI files. The shared platform and other apps are not
+# touched. The dns stack also stays: the certificate, and the site's zone.
+# Run the Deploy everything workflow to build it again.
+# To pause the site and keep its data, use the Turn off workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type the domain name of the site to delete everything, including all customer data
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: environment
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_redirect_domains: ${{ vars.REDIRECT_DOMAINS }}
+    steps:
+      - name: Check confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ -z "$TF_VAR_domain_name" ] || [ "$CONFIRM" != "$TF_VAR_domain_name" ]; then
+            echo "::error::Type the domain name of the site to confirm. Nothing was changed."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-duration-seconds: 7200
+          aws-region: us-east-1
+
+      - name: Remove the Fargate service
+        run: infra/scripts/destroy-backend.sh
+      - name: Delete the data and the infrastructure
+        run: infra/scripts/destroy-app.sh
+      - name: Show what is left
+        run: |
+          infra/scripts/tf-init.sh dns
+          {
+            echo "## Everything is deleted except DNS"
+            echo "The zone and the certificate are unchanged:"
+            terraform -chdir=infra/terraform/dns output
+            echo
+            echo "Run the Deploy everything workflow to build it again."
+          } >> "$GITHUB_STEP_SUMMARY"

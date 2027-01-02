@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Confirms that the new version is live and not rolled back, through the public URL.
 set -euo pipefail
-expected=$(terraform -chdir="$(dirname "$0")/../terraform/backend" output -raw task_definition_arn)
-running=$(aws ecs describe-services --cluster fresveg --services fresveg \
+tf() { terraform -chdir="$(dirname "$0")/../terraform/backend" output -raw "$1"; }
+expected=$(tf task_definition_arn)
+running=$(aws ecs describe-services --cluster "$(tf cluster_name)" --services farmforus \
   --query 'services[0].taskDefinition' --output text)
 if [ "$expected" != "$running" ]; then
-  echo "::error::The new version failed to start and ECS went back to ${running}. See the /fresveg/backend log group."
+  echo "::error::The new version failed to start and ECS went back to ${running}. See the /farmforus/backend log group."
   exit 1
 fi
 

@@ -1,7 +1,9 @@
-name: Foundation
+name: Deploy everything
 
-# Creates or updates the shared AWS infrastructure, then deploys the backend and
-# the UI. Also turns everything back on after the Destroy workflow.
+# Creates or updates what belongs to this app only (certificate, CDN, API, image
+# repositories), then deploys the backend and the UI. Also turns the app back on
+# after the Turn off workflow, and builds it again after Destroy everything.
+# The shared platform (gopivr/aws-platform) must exist and be on.
 on:
   workflow_dispatch:
   pull_request:
@@ -26,7 +28,7 @@ jobs:
       - run: terraform fmt -check -recursive infra/terraform
       # Uses mocked AWS responses, so no account or credentials are involved.
       - run: |
-          for stack in foundation backend; do
+          for stack in dns app backend; do
             terraform -chdir=infra/terraform/$stack init -backend=false -input=false
             terraform -chdir=infra/terraform/$stack test
           done
@@ -34,7 +36,7 @@ jobs:
   infrastructure:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -42,15 +44,10 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
-      TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
-      TF_VAR_db_backup_days: ${{ vars.DB_BACKUP_DAYS || '7' }}
+      TF_VAR_redirect_domains: ${{ vars.REDIRECT_DOMAINS }}
       TF_VAR_running: "true"
-    defaults:
-      run:
-        working-directory: infra/terraform/foundation
     steps:
       - name: Check settings
-        working-directory: /
         env:
           ROLE: ${{ vars.AWS_ROLE_ARN }}
         run: |
@@ -68,21 +65,19 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           role-duration-seconds: 7200
           aws-region: us-east-1
-      - run: ../../scripts/tf-init.sh foundation
 
-      - name: Create the Route 53 zone
-        run: terraform apply -auto-approve -lock-timeout=10m -target=aws_route53_zone.main
-      - name: Check that the domain points to the zone
-        run: ../../scripts/check-dns.sh
-
-      # The schedule must be off first, or it could stop the database again.
-      - name: Stop keeping the database off
-        run: terraform apply -auto-approve -lock-timeout=10m -target=aws_scheduler_schedule.keep_db_stopped
-      - name: Start the database
-        run: ../../scripts/db.sh start
-
+      - name: Check the platform
+        run: infra/scripts/check-platform.sh
+      - name: Check that the domains point to AWS
+        run: infra/scripts/check-dns.sh
+      - name: Create the DNS records and the certificate
+        run: |
+          infra/scripts/tf-init.sh dns
+          infra/scripts/apply-dns.sh
       - name: Create or update everything
-        run: terraform apply -auto-approve -lock-timeout=10m
+        run: |
+          infra/scripts/tf-init.sh app
+          terraform -chdir=infra/terraform/app apply -auto-approve -lock-timeout=10m
 
   backend:
     needs: infrastructure
