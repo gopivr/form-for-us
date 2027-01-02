@@ -44,6 +44,7 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_redirect_domains: ${{ vars.REDIRECT_DOMAINS }}
       TF_VAR_running: "true"
     steps:
       - name: Check settings
@@ -67,7 +68,7 @@ jobs:
 
       - name: Check the platform
         run: infra/scripts/check-platform.sh
-      - name: Check that the domain points to AWS
+      - name: Check that the domains point to AWS
         run: infra/scripts/check-dns.sh
       - name: Create the DNS records and the certificate
         run: |
