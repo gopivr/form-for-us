@@ -411,17 +411,22 @@ export default function FarmDetail({
     { icon: BedDouble, label: "Stay Options", value: stays.length > 0 ? `${stayAvailableSlots}/${stayTotalSlots} Available` : "Day visit", bg: "bg-[#e0f2fe]/80", color: "text-[#0369a1]" },
     farm.foodProvided ? { icon: Utensils, label: "Food Providing", value: "Available", bg: "bg-[#D1FAE5]/70", color: "text-[#059669]" } : { icon: UtensilsCrossed, label: "Food Providing", value: "Not Provided", bg: "bg-[#f3f4f6]", color: "text-[#6B7280]" }
   ].map((item) => <div key={item.label} className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] p-3.5"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.bg} ${item.color}`}><item.icon size={19} /></span><div className="min-w-0"><p className="truncate text-[11px] font-bold tracking-wide text-[#6B7280] uppercase">{item.label}</p><p className="truncate font-display text-sm font-bold text-[#111827] sm:text-base">{item.value}</p></div></div>)}</section>{
-    /* 3. CROPS & FRUIT ORCHARDS */
-  }{crops.length > 0 && <section className="mt-9"><SectionHeading
-    kicker="From our soil"
-    title="Crops & Fruit Orchards Grown Here"
-    description="Tap any crop or orchard photograph to explore in full screen."
-  /><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{crops.map((crop, index) => <article key={`${crop.name}-${index}`} className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white"><div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F8FAF7]"><button
+    /* 3. FARM GALLERY (3:4 horizontal swipe) */
+  }<section className="mt-9"><SectionHeading
+    kicker="See before you visit"
+    title="Farm Gallery"
+    description="Swipe through farm landscapes, crops, animals, and stay spaces."
+    action={<span className="shrink-0 rounded-full bg-[#F8FAF7] px-3 py-1 text-xs font-extrabold text-[#064E3B]">{galleryItems.length} photos
+            </span>}
+  /><div className="-mx-1 flex snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{galleryItems.map((item, index) => <div
+    key={`${item.src}-${index}`}
+    className="relative aspect-[3/4] w-[62%] max-w-[240px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] sm:w-[38%] lg:w-[24%]"
+  ><button
     type="button"
-    onClick={() => openLightbox(crops.map((c) => ({ src: c.image, caption: `${c.name} \u2014 ${c.kind}` })), index)}
+    onClick={() => openLightbox(galleryItems.map((g) => ({ src: g.src, caption: g.caption })), index)}
     className="absolute inset-0"
-    aria-label={`View ${crop.name} photo full screen`}
-  ><FarmPhoto src={crop.image} alt={crop.name} sizes="(max-width: 640px) 50vw, 25vw" /></button><span className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-extrabold text-[#064E3B]">{crop.kind}</span></div><div className="p-3"><h3 className="truncate font-display text-base font-bold text-[#111827]">{crop.name}</h3>{crop.note && <p className="mt-0.5 line-clamp-2 text-xs text-[#6B7280]">{crop.note}</p>}</div></article>)}</div></section>}{
+    aria-label={`Open ${item.caption} in full screen`}
+  ><FarmPhoto src={item.src} alt={item.caption} sizes="(max-width: 640px) 62vw, 260px" /></button><span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-[#062b1f]/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-[2px]">{item.category}</span><span className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-[2px]">{index + 1}/{galleryItems.length}</span></div>)}</div></section>{
     /* 4. LIVESTOCK, POULTRY & CATTLE (only shown when present) */
   }{livestock.length > 0 && <section className="mt-9 rounded-[24px] border border-[#E5E7EB] bg-[#F8FAF7] p-4 sm:p-6"><SectionHeading
     kicker="Ethical animal care"
@@ -512,22 +517,17 @@ export default function FarmDetail({
     sizes="(max-width: 640px) 66vw, (max-width: 1024px) 38vw, 20vw"
     className="transition-transform duration-500 ease-out group-hover:scale-105"
   /><div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#041d15]/[0.92] via-[#041d15]/25 to-transparent" /><div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 text-white"><h3 className="font-display text-lg leading-tight font-bold tracking-[-.02em] sm:text-xl">{item.name}</h3><p className="mt-1 text-xs leading-snug text-white/85">{item.subheading}</p></div></button></article>)}</div></section>}{
-    /* FARM GALLERY (3:4 horizontal swipe) — directly below Products From This Farm */
-  }<section className="mt-9"><SectionHeading
-    kicker="See before you visit"
-    title="Farm Gallery"
-    description="Swipe through farm landscapes, crops, animals, and stay spaces."
-    action={<span className="shrink-0 rounded-full bg-[#F8FAF7] px-3 py-1 text-xs font-extrabold text-[#064E3B]">{galleryItems.length} photos
-            </span>}
-  /><div className="-mx-1 flex snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{galleryItems.map((item, index) => <div
-    key={`${item.src}-${index}`}
-    className="relative aspect-[3/4] w-[62%] max-w-[240px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] sm:w-[38%] lg:w-[24%]"
-  ><button
+    /* CROPS & FRUIT ORCHARDS — directly below Products From This Farm */
+  }{crops.length > 0 && <section className="mt-9"><SectionHeading
+    kicker="From our soil"
+    title="Crops & Fruit Orchards Grown Here"
+    description="Tap any crop or orchard photograph to explore in full screen."
+  /><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{crops.map((crop, index) => <article key={`${crop.name}-${index}`} className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white"><div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F8FAF7]"><button
     type="button"
-    onClick={() => openLightbox(galleryItems.map((g) => ({ src: g.src, caption: g.caption })), index)}
+    onClick={() => openLightbox(crops.map((c) => ({ src: c.image, caption: `${c.name} \u2014 ${c.kind}` })), index)}
     className="absolute inset-0"
-    aria-label={`Open ${item.caption} in full screen`}
-  ><FarmPhoto src={item.src} alt={item.caption} sizes="(max-width: 640px) 62vw, 260px" /></button><span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-[#062b1f]/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-[2px]">{item.category}</span><span className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-[2px]">{index + 1}/{galleryItems.length}</span></div>)}</div></section>{
+    aria-label={`View ${crop.name} photo full screen`}
+  ><FarmPhoto src={crop.image} alt={crop.name} sizes="(max-width: 640px) 50vw, 25vw" /></button><span className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-extrabold text-[#064E3B]">{crop.kind}</span></div><div className="p-3"><h3 className="truncate font-display text-base font-bold text-[#111827]">{crop.name}</h3>{crop.note && <p className="mt-0.5 line-clamp-2 text-xs text-[#6B7280]">{crop.note}</p>}</div></article>)}</div></section>}{
     /* VISIT SCHEDULE & FARM ACTIVITIES */
   }<section className="mt-9 rounded-[24px] border border-[#E5E7EB] bg-white p-5 sm:p-6"><SectionHeading
     kicker="Plan your day"

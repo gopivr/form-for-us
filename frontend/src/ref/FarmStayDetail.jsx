@@ -156,6 +156,7 @@ export default function FarmStayDetail({
   }, [stays, farm.galleryItems, farm.image, farm.name]);
   const [heroIndex, setHeroIndex] = useState(0);
   const heroTrackRef = useRef(null);
+  const staysSectionRef = useRef(null);
   const [heroPaused, setHeroPaused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [lightboxPool, setLightboxPool] = useState([]);
@@ -332,7 +333,11 @@ export default function FarmStayDetail({
     onClick={() => goToHero(idx)}
     aria-label={`View photo ${idx + 1}`}
     className={`h-1.5 rounded-full transition-all ${idx === heroIndex ? "w-5 bg-[#a9efae]" : "w-1.5 bg-white/65"}`}
-  />)}</div></>}<button
+  />)}</div></>}{heroPhotos.length > 1 && <button
+    type="button"
+    onClick={() => goToHero(heroIndex + 1)}
+    className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#064E3B]/90 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-md backdrop-blur-[2px] transition hover:bg-[#059669] sm:left-4 sm:bottom-3.5"
+  >Next Room / Stay <ChevronRight size={14} /></button>}<button
     type="button"
     onClick={() => openLightbox(heroPhotos, heroIndex)}
     className="absolute right-3 bottom-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#062b1f]/75 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-[2px] hover:bg-[#062b1f] sm:right-4 sm:bottom-3.5"
@@ -341,7 +346,13 @@ export default function FarmStayDetail({
   }<div className="grid gap-2 text-sm text-[#6B7280] sm:grid-cols-2"><p className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-[#059669]" /><span className="min-w-0 break-words">{fullAddress}</span></p><div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">{farm.owner && <span className="inline-flex items-center gap-1.5"><UserRound size={15} className="text-[#059669]" /><span>Host: <strong className="font-bold text-[#111827]">{farm.owner}</strong></span></span>}<span className="inline-flex items-center gap-1.5"><Stars rating={averageRating} size={14} /><strong className="font-extrabold text-[#111827]">{reviewCount > 0 ? averageRating.toFixed(1) : "New"}</strong><span>({reviewCount} Review{reviewCount !== 1 ? "s" : ""})</span></span>{typeof farm.acres === "number" && farm.acres > 0 && <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><LandPlot size={15} className="text-[#059669]" /><span><strong className="font-bold text-[#111827]">{farm.acres}</strong> {farm.acres === 1 ? "Acre" : "Acres"}</span></span>}</div></div><div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2"><button
     type="button"
     disabled={!availableStays.length}
-    onClick={() => openBooking(availableStays[0])}
+    onClick={() => {
+      if (staysSectionRef.current) {
+        staysSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (availableStays[0]) {
+        openBooking(availableStays[0]);
+      }
+    }}
     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
   ><CalendarDays size={17} /> {availableStays.length ? "Book Overnight Stay" : "Currently Fully Booked"}</button><a
     href={directionsUrl}
@@ -358,7 +369,7 @@ export default function FarmStayDetail({
     { icon: Clock, label: "Check-in / Out", value: "2 PM \xB7 11 AM", bg: "bg-[#fef3c7]/80", color: "text-[#b45309]" }
   ].map((item) => <div key={item.label} className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#E5E7EB] bg-[#F8FAF7] p-3.5"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.bg} ${item.color}`}><item.icon size={19} /></span><div className="min-w-0"><p className="truncate text-[11px] font-bold tracking-wide text-[#6B7280] uppercase">{item.label}</p><p className="truncate font-display text-sm font-bold text-[#111827] sm:text-base">{item.value}</p></div></div>)}</section>{
     /* 3. EXPANDING STAY GALLERY (sharp-cornered accordion) */
-  }{stays.length > 0 && <section className="mt-9"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl min-w-0"><p className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold tracking-[.14em] text-[#059669] uppercase"><span className="size-1.5 rounded-full bg-[#10B981]" />
+  }{stays.length > 0 && <section ref={staysSectionRef} className="mt-9 scroll-mt-24"><div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl min-w-0"><p className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold tracking-[.14em] text-[#059669] uppercase"><span className="size-1.5 rounded-full bg-[#10B981]" />
                 Where you'll stay
               </p><h2 className="font-display text-2xl leading-tight font-bold tracking-[-.03em] text-[#111827] sm:text-[32px]">
                 Our Farm Stays
@@ -468,7 +479,13 @@ export default function FarmStayDetail({
             </p><p className="truncate font-display text-lg font-bold text-[#111827]">{lowestNightly !== void 0 ? `${money(lowestNightly)} / night` : "Overnight Farm Stay"}</p></div><button
     type="button"
     disabled={farm.isOpen === false || !availableStays.length}
-    onClick={() => openBooking(availableStays[0])}
+    onClick={() => {
+      if (staysSectionRef.current) {
+        staysSectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (availableStays[0]) {
+        openBooking(availableStays[0]);
+      }
+    }}
     className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-extrabold text-white transition hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]"
   ><CalendarDays size={16} /> {farm.isOpen === false ? "Temporarily Closed" : "Book Stay"}
           </button></div></div>{

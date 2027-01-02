@@ -129,44 +129,44 @@ function normalizeFarm(raw) {
 
   const crops = Array.isArray(raw.crops)
     ? raw.crops.map((c, idx) =>
-        typeof c === 'string'
-          ? {
-              name: c,
-              kind: 'Crop',
-              image: (Array.isArray(raw.cropPhotos) && raw.cropPhotos[idx]) || raw.image || '/farmforus/farm-visit.webp',
-            }
-          : {
-              name: c.name || c.title || 'Crop',
-              kind: c.kind || 'Crop',
-              image: c.image || raw.image || '/farmforus/farm-visit.webp',
-              note: c.note,
-            }
-      )
+      typeof c === 'string'
+        ? {
+          name: c,
+          kind: 'Crop',
+          image: (Array.isArray(raw.cropPhotos) && raw.cropPhotos[idx]) || raw.image || '/farmforus/farm-visit.webp',
+        }
+        : {
+          name: c.name || c.title || 'Crop',
+          kind: c.kind || 'Crop',
+          image: c.image || raw.image || '/farmforus/farm-visit.webp',
+          note: c.note,
+        }
+    )
     : []
 
   const livestock = Array.isArray(raw.livestock)
     ? raw.livestock.map((l, idx) =>
-        typeof l === 'string'
-          ? {
-              name: l,
-              type: 'Farm Animal',
-              description: '',
-              image: (Array.isArray(raw.livestockPhotos) && raw.livestockPhotos[idx]) || raw.image || '/farmforus/farm-visit.webp',
-            }
-          : {
-              name: l.name || 'Animal',
-              type: l.type || 'Farm Animal',
-              description: l.description || '',
-              image: l.image || raw.image || '/farmforus/farm-visit.webp',
-            }
-      )
+      typeof l === 'string'
+        ? {
+          name: l,
+          type: 'Farm Animal',
+          description: '',
+          image: (Array.isArray(raw.livestockPhotos) && raw.livestockPhotos[idx]) || raw.image || '/farmforus/farm-visit.webp',
+        }
+        : {
+          name: l.name || 'Animal',
+          type: l.type || 'Farm Animal',
+          description: l.description || '',
+          image: l.image || raw.image || '/farmforus/farm-visit.webp',
+        }
+    )
     : []
 
   const coverImage = pickImageUrl(raw.image, '')
   const rawGalleryUrls = Array.isArray(raw.gallery)
     ? raw.gallery
-        .map((g) => (typeof g === 'string' ? g.trim() : pickImageUrl(g, '')))
-        .filter((u) => typeof u === 'string' && u.length > 0)
+      .map((g) => (typeof g === 'string' ? g.trim() : pickImageUrl(g, '')))
+      .filter((u) => typeof u === 'string' && u.length > 0)
     : []
   const mergedGallery = []
   if (coverImage) mergedGallery.push(coverImage)
@@ -177,7 +177,15 @@ function normalizeFarm(raw) {
 
   const rawAcres = Number(String(raw.acres ?? '').replace(/[^0-9.]/g, ''))
 
-  const rawFarmProducts = Array.isArray(raw.farmProducts) ? raw.farmProducts : []
+  const rawFarmProducts = Array.isArray(raw.farmProducts) && raw.farmProducts.length > 0
+    ? raw.farmProducts
+    : Array.isArray(raw.products) && raw.products.length > 0
+      ? raw.products
+      : Array.isArray(raw.produce) && raw.produce.length > 0
+        ? raw.produce
+        : Array.isArray(raw.crops) && raw.crops.length > 0
+          ? raw.crops
+          : []
   const showcaseProducts = rawFarmProducts
     .filter((item) => item && (typeof item === 'string' || item.name || item.title))
     .map((item, idx) => {
