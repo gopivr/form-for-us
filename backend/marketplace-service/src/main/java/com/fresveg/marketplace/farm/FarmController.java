@@ -34,7 +34,8 @@ public class FarmController {
             Map.entry("accommodations", "accommodations"), Map.entry("crops", "crops"), Map.entry("fruits", "fruits"),
             Map.entry("livestock", "livestock"), Map.entry("kidsActivities", "kids_activities"),
             Map.entry("farmProducts", "farm_products"), Map.entry("stayList", "stay_list"),
-            Map.entry("activities", "activities"), Map.entry("amenities", "amenities"), Map.entry("cropPhotos", "crop_photos"),
+            Map.entry("activities", "activities"), Map.entry("amenities", "amenities"),
+            Map.entry("cropPhotos", "crop_photos"),
             Map.entry("livestockPhotos", "livestock_photos"), Map.entry("kidsPhotos", "kids_photos"),
             Map.entry("accommodationPhotos", "accommodation_photos"), Map.entry("gallery", "gallery"),
             Map.entry("equipment", "equipment"), Map.entry("securityTypes", "security_types"));
@@ -51,9 +52,13 @@ public class FarmController {
         this.db = db;
     }
 
-    /** Public farms; with vendorId all farms of the caller; with all=true every farm, for administrators. */
+    /**
+     * Public farms; with vendorId all farms of the caller; with all=true every
+     * farm, for administrators.
+     */
     @GetMapping
-    List<Map<String, Object>> list(@RequestParam(required = false) String vendorId, @RequestParam(defaultValue = "false") boolean all) {
+    List<Map<String, Object>> list(@RequestParam(required = false) String vendorId,
+            @RequestParam(defaultValue = "false") boolean all) {
         User user = currentUser.orNull();
         List<Row> found;
         if (all) {
@@ -62,7 +67,8 @@ public class FarmController {
         } else if (vendorId != null && user != null && (user.is(vendorId) || user.isAdmin())) {
             found = farms.ofOwner(user.is(vendorId) ? user.id() : vendorId);
         } else {
-            found = farms.allPublic().stream().filter(farm -> vendorId == null || vendorId.equals(farm.text("owner"))).toList();
+            found = farms.allPublic().stream().filter(farm -> vendorId == null || vendorId.equals(farm.text("owner")))
+                    .toList();
         }
         return found.stream().map(farm -> Farms.json(farm, manages(user, farm))).toList();
     }
@@ -77,7 +83,10 @@ public class FarmController {
         return Farms.json(farm, manages(user, farm));
     }
 
-    /** Adds a farm, or changes the fields in the request when the id belongs to an existing one. */
+    /**
+     * Adds a farm, or changes the fields in the request when the id belongs to an
+     * existing one.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
@@ -97,7 +106,8 @@ public class FarmController {
             id = Ids.next("farm");
             db.update("""
                     INSERT INTO farms (id, name, location, owner_id, vendor_id, vendor_name, vendor_email)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)""", id, name, location, user.id(), user.id(), user.name(), user.email());
+                    VALUES (?, ?, ?, ?, ?, ?, ?)""", id, name, location, user.id(), user.id(), user.name(),
+                    user.email());
         }
         BigDecimal price = Json.number(body, "costPerPerson", "pricePerPerson");
         BigDecimal stayPrice = Json.number(body, "accommodationPrice");
@@ -114,22 +124,24 @@ public class FarmController {
         Boolean securityAvailable = body.has("securityAvailable") && !body.get("securityAvailable").isNull()
                 ? body.get("securityAvailable").asBoolean()
                 : null;
-        db.update("""
-                UPDATE farms SET name = COALESCE(?, name), farm_name = COALESCE(?, farm_name, name),
-                    location = COALESCE(?, location), image = COALESCE(?, image), description = COALESCE(?, description),
-                    cost_per_person = COALESCE(?, cost_per_person), price_per_person = COALESCE(?, price_per_person),
-                    cost_type = COALESCE(?, cost_type), accommodation_price = COALESCE(?, accommodation_price),
-                    social_links = COALESCE(?::jsonb, social_links), visit_days = COALESCE(?, visit_days),
-                    visit_timings = COALESCE(?, visit_timings), acres = COALESCE(?, acres),
-                    current_crop = COALESCE(?, current_crop), current_crop_date = COALESCE(?, current_crop_date),
-                    provides_equipment = COALESCE(?, provides_equipment), equipment_notes = COALESCE(?, equipment_notes),
-                    is_open = COALESCE(?, is_open), opening_time = COALESCE(?, opening_time),
-                    closing_time = COALESCE(?, closing_time), security_available = COALESCE(?, security_available),
-                    security_details = COALESCE(?, security_details),
-                    rating = COALESCE(?, rating), updated_at = now()
-                WHERE id = ?""",
+        db.update(
+                """
+                        UPDATE farms SET name = COALESCE(?, name), farm_name = COALESCE(?, farm_name, name),
+                            location = COALESCE(?, location), image = COALESCE(?, image), description = COALESCE(?, description),
+                            cost_per_person = COALESCE(?, cost_per_person), price_per_person = COALESCE(?, price_per_person),
+                            cost_type = COALESCE(?, cost_type), accommodation_price = COALESCE(?, accommodation_price),
+                            social_links = COALESCE(?::jsonb, social_links), visit_days = COALESCE(?, visit_days),
+                            visit_timings = COALESCE(?, visit_timings), acres = COALESCE(?, acres),
+                            current_crop = COALESCE(?, current_crop), current_crop_date = COALESCE(?, current_crop_date),
+                            provides_equipment = COALESCE(?, provides_equipment), equipment_notes = COALESCE(?, equipment_notes),
+                            is_open = COALESCE(?, is_open), opening_time = COALESCE(?, opening_time),
+                            closing_time = COALESCE(?, closing_time), security_available = COALESCE(?, security_available),
+                            security_details = COALESCE(?, security_details),
+                            rating = COALESCE(?, rating), updated_at = now()
+                        WHERE id = ?""",
                 name, name, location, Json.text(body, "image"),
-                body.hasNonNull("description") ? body.get("description").asString() : null, price, price, costType, stayPrice,
+                body.hasNonNull("description") ? body.get("description").asString() : null, price, price, costType,
+                stayPrice,
                 body.path("socialLinks").isObject() ? body.get("socialLinks") : null,
                 Json.text(body, "visitDays"), Json.text(body, "visitTimings"),
                 body.hasNonNull("acres") ? body.get("acres").asString() : null,
@@ -145,7 +157,8 @@ public class FarmController {
                 user.isAdmin() ? Json.number(body, "rating") : null, id); // owners cannot rate themselves
         for (var list : LISTS.entrySet()) {
             if (body.path(list.getKey()).isArray()) {
-                db.update("UPDATE farms SET " + list.getValue() + " = ?::jsonb WHERE id = ?", body.get(list.getKey()), id);
+                db.update("UPDATE farms SET " + list.getValue() + " = ?::jsonb WHERE id = ?", body.get(list.getKey()),
+                        id);
             }
         }
         return Farms.json(farms.byId(id), true);
@@ -169,7 +182,7 @@ public class FarmController {
         return bookings.list(currentUser.orNull());
     }
 
-    @PostMapping({"/bookings", "/book"})
+    @PostMapping({ "/bookings", "/book" })
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Object> book(@RequestBody JsonNode body) {
         return Bookings.json(bookings.book(currentUser.get(), body, null));
@@ -220,7 +233,8 @@ public class FarmController {
         Row review = db.first("SELECT user_id, farm_id FROM farm_reviews WHERE id = ?", id);
         if (review != null) {
             Row farm = farms.byId(review.text("farm_id"));
-            if (!user.isAdmin() && !user.id().equals(review.text("user_id")) && (farm == null || !manages(user, farm))) {
+            if (!user.isAdmin() && !user.id().equals(review.text("user_id"))
+                    && (farm == null || !manages(user, farm))) {
                 throw ApiException.forbidden();
             }
             db.update("DELETE FROM farm_reviews WHERE id = ?", id);
@@ -229,7 +243,8 @@ public class FarmController {
     }
 
     private static boolean manages(User user, Row farm) {
-        return user != null && (user.isAdmin() || user.can(Permission.MANAGE_FARMS) && user.id().equals(farm.text("owner")));
+        return user != null
+                && (user.isAdmin() || user.can(Permission.MANAGE_FARMS) && user.id().equals(farm.text("owner")));
     }
 
     private static Map<String, Object> review(Row row) {
