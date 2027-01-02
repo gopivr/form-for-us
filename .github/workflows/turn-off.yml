@@ -26,6 +26,7 @@ jobs:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
       TF_VAR_domain_name: ${{ vars.DOMAIN_NAME }}
+      TF_VAR_redirect_domains: ${{ vars.REDIRECT_DOMAINS }}
     steps:
       - name: Check confirmation
         env:

@@ -46,6 +46,7 @@ flowchart LR
    | --- | --- |
    | `AWS_ROLE_ARN` | The value from step 2. It is not the same as the platform's. |
    | `DOMAIN_NAME` | One of the platform's domains, such as `example.com`, or a name below one, such as `shop.example.com` |
+   | `REDIRECT_DOMAINS` | Optional. Other domains that lead to the site, separated by commas, such as `example.in, www.example.com`. Visitors are sent to `DOMAIN_NAME`. |
 
    And, optionally, these **secrets**: `PAYSTACK_SECRET_KEY`, and `NOTIFY_WEBHOOK_URL` (a service that delivers
    verification codes by email or SMS; without it, password reset does not work).

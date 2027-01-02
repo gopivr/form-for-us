@@ -12,6 +12,23 @@ mock_provider "aws" {
   mock_resource "aws_service_discovery_service" {
     defaults = { arn = "arn:aws:servicediscovery:us-east-1:123456789012:service/srv-test" }
   }
+  mock_data "aws_ssm_parameter" {
+    defaults = { insecure_value = "{\"zones\":{\"example.com\":{\"zone_id\":\"ZCOM\"},\"example.in\":{\"zone_id\":\"ZIN\"}}}" }
+  }
+  mock_resource "aws_acm_certificate" {
+    defaults = {
+      arn = "arn:aws:acm:us-east-1:123456789012:certificate/redirect"
+      domain_validation_options = [{
+        domain_name           = "example.in"
+        resource_record_name  = "_x.example.in"
+        resource_record_type  = "CNAME"
+        resource_record_value = "_y.acm-validations.aws"
+      }]
+    }
+  }
+  mock_resource "aws_acm_certificate_validation" {
+    defaults = { certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/redirect" }
+  }
   mock_resource "aws_cloudfront_function" {
     defaults = { arn = "arn:aws:cloudfront::123456789012:function/test" }
   }
@@ -60,4 +77,38 @@ run "off" {
     condition     = length(aws_cloudfront_distribution.main.origin) == 1
     error_message = "CloudFront must stop using API Gateway while off."
   }
+}
+
+run "redirects" {
+  variables {
+    redirect_domains = "example.in, www.shop.example.com, shop.example.com"
+  }
+
+  assert {
+    condition     = toset(keys(aws_cloudfront_distribution.redirect)) == toset(["example.in", "www.shop.example.com"])
+    error_message = "Every other domain needs a redirect, but not the main one."
+  }
+  assert {
+    condition     = aws_route53_record.redirect["example.in A"].zone_id == "ZIN" && aws_route53_record.redirect["www.shop.example.com A"].zone_id == "Z123"
+    error_message = "Records belong in the closest zone."
+  }
+  assert {
+    condition     = strcontains(aws_cloudfront_function.redirect[0].code, "https://shop.example.com'")
+    error_message = "Visitors must be sent to the main domain."
+  }
+}
+
+run "no_redirects" {
+  assert {
+    condition     = length(aws_cloudfront_distribution.redirect) == 0 && length(aws_cloudfront_function.redirect) == 0
+    error_message = "Redirects are optional."
+  }
+}
+
+run "foreign_redirect" {
+  command = plan
+  variables {
+    redirect_domains = "other.org"
+  }
+  expect_failures = [aws_acm_certificate.redirect]
 }
